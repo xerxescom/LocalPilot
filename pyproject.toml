@@ -18,7 +18,8 @@ localpilot = ["py.typed"]
 
 [tool.pytest.ini_options]
 addopts = "-ra --strict-config --strict-markers"
-pythonpath = ["src"]
+# 同时加入仓库根目录，确保 pytest 控制台入口能够导入测试辅助模块。
+pythonpath = ["src", "."]
 testpaths = ["tests"]
 
 [tool.ruff]

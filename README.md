@@ -60,7 +60,7 @@ conda env update --name LocalPilot --file environment.yml --prune
 基础质量检查：
 
 ```powershell
-pytest
+python -m pytest
 ruff check .
 mypy
 ```
