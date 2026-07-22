@@ -16,8 +16,9 @@ LocalPilot 是一个以本地大语言模型为核心的个人桌面智能助手
 - Python 项目基础结构和开发工具配置
 - FastAPI 应用工厂
 - `GET /health` 健康检查和 API 测试
+- 聊天领域模型、`LLMClient` 协议和 `ChatService`
 
-下一步将建立 LLM 客户端抽象，暂未实现 `/chat` 或调用 Ollama。
+下一步将实现 OpenAI-compatible 客户端适配器，暂未开放 `/chat` 或调用 Ollama。
 
 ## 第一阶段 MVP
 
@@ -63,6 +64,8 @@ pytest
 ruff check .
 mypy
 ```
+
+代码文档约定：docstring、注释和 OpenAPI 文案优先使用中文；Python 标识符、协议字段和中文容易产生歧义的技术名词保留英文。
 
 ## 启动 API
 

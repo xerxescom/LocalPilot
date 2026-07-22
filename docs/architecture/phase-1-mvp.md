@@ -134,6 +134,13 @@ LocalPilot/
 LLMClient.chat(messages, options) -> ChatResult
 ```
 
+该边界使用以下实现方式：
+
+- `ChatMessage`、`ChatOptions`、`ChatResult` 使用不可变且带 `slots` 的 dataclass，表达与 HTTP 和厂商无关的领域数据
+- `LLMClient` 使用 Python `Protocol` 定义结构化类型，不要求具体客户端继承某个基类
+- `ChatService` 只负责编排聊天用例和调用前校验，不解析厂商响应
+- 测试 Fake 放在 `tests/`，不会进入生产包
+
 第一阶段只有一个 `OpenAICompatibleLLMClient` 实现。Ollama、LM Studio 和其他兼容服务通过配置使用同一实现，而不是复制三套客户端代码。
 
 应用层不能接触以下信息：

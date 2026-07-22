@@ -1,1 +1,1 @@
-"""API request and response schemas."""
+"""API 请求和响应模型。"""

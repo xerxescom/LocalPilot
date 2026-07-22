@@ -1,4 +1,4 @@
-"""API contract tests for the health endpoint."""
+"""健康检查接口的 API 契约测试。"""
 
 from http import HTTPStatus
 
@@ -8,7 +8,7 @@ from localpilot.main import create_app
 
 
 def test_health_returns_ok() -> None:
-    """A running application should expose a stable health response."""
+    """正常运行的应用应返回稳定的健康状态。"""
     with TestClient(create_app()) as client:
         response = client.get("/health")
 

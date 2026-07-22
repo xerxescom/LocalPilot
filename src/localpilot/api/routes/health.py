@@ -1,4 +1,4 @@
-"""Application health endpoint."""
+"""应用健康检查接口。"""
 
 from fastapi import APIRouter
 
@@ -10,8 +10,8 @@ router = APIRouter(tags=["health"])
 @router.get(
     "/health",
     response_model=HealthResponse,
-    summary="Check application health",
+    summary="检查应用健康状态",
 )
 async def get_health() -> HealthResponse:
-    """Report whether the LocalPilot API process is running."""
+    """报告 LocalPilot API 进程是否正常运行。"""
     return HealthResponse()

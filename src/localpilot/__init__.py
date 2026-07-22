@@ -1,1 +1,1 @@
-"""LocalPilot application package."""
+"""LocalPilot 应用包。"""
