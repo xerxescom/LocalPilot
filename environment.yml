@@ -7,6 +7,9 @@ dependencies:
   - python=3.12
   - pip
   - setuptools>=69
+  - fastapi
+  - httpx2
+  - uvicorn
   - pytest>=8
   - pytest-cov>=5
   - ruff>=0.9

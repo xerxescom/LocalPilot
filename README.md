@@ -14,8 +14,10 @@ LocalPilot 是一个以本地大语言模型为核心的个人桌面智能助手
 - 主模型和运行方式确认
 - Miniconda 环境声明
 - Python 项目基础结构和开发工具配置
+- FastAPI 应用工厂
+- `GET /health` 健康检查和 API 测试
 
-尚未开始编写 FastAPI 业务代码。
+下一步将建立 LLM 客户端抽象，暂未实现 `/chat` 或调用 Ollama。
 
 ## 第一阶段 MVP
 
@@ -61,6 +63,31 @@ pytest
 ruff check .
 mypy
 ```
+
+## 启动 API
+
+开发模式启动：
+
+```powershell
+conda activate LocalPilot
+uvicorn localpilot.main:app --app-dir src --reload
+```
+
+健康检查：
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8000/health
+```
+
+预期响应：
+
+```json
+{
+  "status": "ok"
+}
+```
+
+交互式 API 文档位于 `http://127.0.0.1:8000/docs`。`--reload` 只用于本地开发，生产运行不会启用代码自动重载。
 
 ## 架构文档
 
