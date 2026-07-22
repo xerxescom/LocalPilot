@@ -211,7 +211,11 @@ Content-Type: application/json
 - 第一阶段只接受 `system`、`user` 和 `assistant` 消息
 - `base_url` 和 `api_key` 不能由浏览器请求指定
 - 第一阶段返回完整 JSON，不返回 SSE 流
-- API 层限制消息数量、单条长度和总历史预算
+- API 层最多接受 64 条消息，单条最多 8,000 字符，总历史最多 32,000 字符
+- `max_tokens` 必须在 1 到 8,192 之间，`temperature` 必须在 0 到 2 之间
+- 所有 Schema 禁止未知字段，前端字段拼写错误直接返回 422
+
+Schema 提供到领域模型的显式转换方法，路由不会把 Pydantic 对象直接传入 LLM Adapter。这样 HTTP 契约变化和模型协议变化分别被限制在传输层与适配器层。
 
 ## 8. 配置
 
@@ -241,6 +245,12 @@ http://host.docker.internal:11434/v1
 
 Linux Docker 环境通过 Compose 的 `host-gateway` 映射提供相同主机名。
 
+### 8.1 思考模型的输出预算
+
+`qwen3:14b` 的 reasoning 内容也会消耗 `max_tokens`。真实集成测试曾使用 128 token 上限，模型响应为 `finish_reason=length`，全部 token 用于 reasoning，最终 `content` 为空。适配器会拒绝空 assistant 消息并映射为 502，这是对不完整上游结果的保护。
+
+MVP 默认不主动设置 `max_tokens`，由模型服务使用其默认输出预算。后续如果开放“思考强度”配置，需要先验证 Ollama、LM Studio 和其他兼容后端对 `reasoning_effort` 的支持差异，再决定它属于通用 `ChatOptions` 还是厂商扩展参数。
+
 ## 9. Python 环境和依赖管理
 
 项目使用 `environment.yml` 作为 Conda 环境声明，环境名称固定为 `LocalPilot`。下一实施步骤将通过声明文件创建环境，而不是只在本机手工安装依赖，以便其他开发者能够复现。
@@ -255,6 +265,8 @@ Linux Docker 环境通过 Compose 的 `host-gateway` 映射提供相同主机名
 ## 10. 运行时与资源管理
 
 FastAPI 启动时创建一个可复用的异步 LLM 客户端，并在应用关闭时释放连接池。不能为每次 `/chat` 请求创建新的 HTTP 客户端，否则会增加连接建立开销并使资源回收更困难。
+
+具体装配使用 FastAPI `lifespan`：启动阶段创建 `LLMSettings`、`OpenAICompatibleLLMClient` 和 `ChatService`，再把服务保存到 `app.state`；请求通过依赖函数取得服务。测试使用 `dependency_overrides` 替换该依赖，因此可以验证完整 HTTP 契约而不访问真实模型。
 
 第一版为非流式调用，页面请求流程如下：
 
@@ -305,6 +317,7 @@ FastAPI 启动时创建一个可复用的异步 LLM 客户端，并在应用关�
 - 验证 `qwen3:14b` 能返回非空回答
 - 验证模型名和角色映射正确
 - 集成测试不作为普通单元测试的前置条件
+- 只有设置 `LOCALPILOT_RUN_OLLAMA_TESTS=1` 才运行真实 Ollama 测试
 
 ### Docker 冒烟测试
 

@@ -17,10 +17,14 @@ where = ["src"]
 localpilot = ["py.typed"]
 
 [tool.pytest.ini_options]
-addopts = "-ra --strict-config --strict-markers"
+# importlib 模式按完整模块路径加载测试，避免不同测试目录中的同名文件冲突。
+addopts = "-ra --strict-config --strict-markers --import-mode=importlib"
 # 同时加入仓库根目录，确保 pytest 控制台入口能够导入测试辅助模块。
 pythonpath = ["src", "."]
 testpaths = ["tests"]
+markers = [
+    "integration: 需要显式开启外部服务的集成测试",
+]
 
 [tool.ruff]
 line-length = 100

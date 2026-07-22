@@ -31,3 +31,20 @@ class FakeLLMClient:
         """记录调用参数并返回预设结果。"""
         self.calls.append(RecordedChatCall(tuple(messages), options))
         return self._result
+
+
+class FailingLLMClient:
+    """始终抛出预设异常，用于验证应用的错误边界。"""
+
+    def __init__(self, error: Exception) -> None:
+        """保存本次调用需要模拟的故障。"""
+        self._error = error
+
+    async def chat(
+        self,
+        *,
+        messages: Sequence[ChatMessage],
+        options: ChatOptions,
+    ) -> ChatResult:
+        """忽略输入并模拟模型客户端调用失败。"""
+        raise self._error

@@ -19,8 +19,11 @@ LocalPilot 是一个以本地大语言模型为核心的个人桌面智能助手
 - 聊天领域模型、`LLMClient` 协议和 `ChatService`
 - OpenAI-compatible 非流式模型适配器
 - LLM 环境配置和上游异常边界
+- 非流式 `POST /chat`、请求约束和错误状态映射
+- FastAPI 生命周期中的模型客户端资源管理
+- 可显式开启的真实 Ollama 集成测试
 
-下一步将把模型适配器装配进 FastAPI，并实现 `POST /chat`。当前暂未开放该接口。
+下一步将实现最小 Web 聊天界面，并通过同源请求调用现有 `/chat` 接口。
 
 ## 第一阶段 MVP
 
@@ -111,7 +114,37 @@ Invoke-RestMethod http://127.0.0.1:8000/health
 }
 ```
 
+调用聊天接口：
+
+```powershell
+$chatBody = @{
+    messages = @(
+        @{ role = "user"; content = "请用一句话介绍 LocalPilot。" }
+    )
+    temperature = 0.7
+} | ConvertTo-Json -Depth 5
+
+Invoke-RestMethod `
+    -Uri http://127.0.0.1:8000/chat `
+    -Method Post `
+    -ContentType "application/json" `
+    -Body $chatBody
+```
+
+模型连接失败返回 `503`，模型生成超时返回 `504`，上游异常或无法解析的响应返回 `502`。接口不会把上游响应正文、提示词或 API Key 放进错误响应。
+
 交互式 API 文档位于 `http://127.0.0.1:8000/docs`。`--reload` 只用于本地开发，生产运行不会启用代码自动重载。
+
+### 运行真实 Ollama 集成测试
+
+普通 `python -m pytest` 默认跳过需要外部服务的测试。确认 Ollama 和 `qwen3:14b` 已准备好后执行：
+
+```powershell
+$env:LOCALPILOT_RUN_OLLAMA_TESTS = "1"
+python -m pytest tests/integration/test_ollama_chat.py -m integration -s
+```
+
+Qwen3 是思考模型，思考内容同样占用生成 token。`max_tokens` 过小时，模型可能在完成最终回答前就以 `finish_reason=length` 停止，并返回空 `content`；此时 LocalPilot 会把它识别为无效上游响应，而不是向用户返回空消息。
 
 ## 架构文档
 
