@@ -143,6 +143,16 @@ LLMClient.chat(messages, options) -> ChatResult
 
 第一阶段只有一个 `OpenAICompatibleLLMClient` 实现。Ollama、LM Studio 和其他兼容服务通过配置使用同一实现，而不是复制三套客户端代码。
 
+适配器直接使用 `httpx2.AsyncClient` 调用 `/v1/chat/completions`，而不引入厂商 SDK：
+
+- 请求与响应字段的转换在项目中清晰可见，便于学习和排查兼容性问题
+- 一个异步客户端复用连接池，应用关闭时再统一释放
+- 请求固定发送 `stream: false`，符合第一版非流式约束
+- 超时、连接失败、非成功状态码和无效响应分别转换为应用内部异常
+- 单元测试通过 `MockTransport` 模拟上游，不依赖本机必须运行 Ollama
+
+当前只使用兼容实现的共同字段。OpenAI 官方 Chat Completions 已将 `max_tokens` 标记为弃用并推荐 `max_completion_tokens`，但 Ollama 等本地兼容服务仍广泛支持 `max_tokens`；MVP 暂时保留 `ChatOptions.max_tokens -> max_tokens` 映射，后续通过兼容性测试再扩展厂商能力，而不是把差异泄露到 `ChatService`。
+
 应用层不能接触以下信息：
 
 - 上游 URL 拼接规则
@@ -208,12 +218,13 @@ Content-Type: application/json
 配置只从环境变量和 `.env` 文件读取，`.env` 不进入 Git：
 
 ```text
-LOCALPILOT_LLM_PROVIDER=ollama
 LOCALPILOT_LLM_BASE_URL=http://127.0.0.1:11434/v1
 LOCALPILOT_LLM_API_KEY=ollama
 LOCALPILOT_LLM_MODEL=qwen3:14b
 LOCALPILOT_LLM_TIMEOUT_SECONDS=120
 ```
+
+当前无需 `provider` 配置：三个目标后端使用的是同一种协议，`base_url`、`api_key` 和 `model` 已足够完成切换。只有未来引入 Ollama 原生 API 等不同协议时，才需要选择不同适配器。
 
 Ollama 本机运行顺序：
 
@@ -310,8 +321,9 @@ FastAPI 启动时创建一个可复用的异步 LLM 客户端，并在应用关�
 2. `chore: initialize Python project structure`
 3. `feat: add FastAPI application and health endpoint`
 4. `feat: add LLM client abstraction`
-5. `feat: implement OpenAI-compatible chat endpoint`
-6. `feat: add minimal chat web interface`
-7. `build: add Docker runtime`
+5. `feat: add OpenAI-compatible LLM adapter`
+6. `feat: implement OpenAI-compatible chat endpoint`
+7. `feat: add minimal chat web interface`
+8. `build: add Docker runtime`
 
 架构允许未来增加流式接口，但第一阶段不会为了预留能力提前实现 SSE、异步生成器或流式 Tool Call 聚合。

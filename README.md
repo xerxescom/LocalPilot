@@ -17,8 +17,10 @@ LocalPilot 是一个以本地大语言模型为核心的个人桌面智能助手
 - FastAPI 应用工厂
 - `GET /health` 健康检查和 API 测试
 - 聊天领域模型、`LLMClient` 协议和 `ChatService`
+- OpenAI-compatible 非流式模型适配器
+- LLM 环境配置和上游异常边界
 
-下一步将实现 OpenAI-compatible 客户端适配器，暂未开放 `/chat` 或调用 Ollama。
+下一步将把模型适配器装配进 FastAPI，并实现 `POST /chat`。当前暂未开放该接口。
 
 ## 第一阶段 MVP
 
@@ -66,6 +68,25 @@ mypy
 ```
 
 代码文档约定：docstring、注释和 OpenAPI 文案优先使用中文；Python 标识符、协议字段和中文容易产生歧义的技术名词保留英文。
+
+## 模型服务配置
+
+复制配置模板：
+
+```powershell
+Copy-Item .env.example .env
+```
+
+默认配置直接连接本机 Ollama 的 OpenAI-compatible 接口：
+
+| 环境变量 | 默认值 | 作用 |
+|---|---|---|
+| `LOCALPILOT_LLM_BASE_URL` | `http://127.0.0.1:11434/v1` | 模型服务的兼容 API 根地址 |
+| `LOCALPILOT_LLM_API_KEY` | `ollama` | Bearer Token；本地服务可使用占位值 |
+| `LOCALPILOT_LLM_MODEL` | `qwen3:14b` | 请求未覆盖模型时使用的默认模型 |
+| `LOCALPILOT_LLM_TIMEOUT_SECONDS` | `120` | 等待完整非流式响应的最长秒数 |
+
+`.env` 只保存本机配置并已被 Git 忽略；`.env.example` 只提供不含真实密钥的配置模板。
 
 ## 启动 API
 
