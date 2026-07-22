@@ -1,0 +1,310 @@
+# LocalPilot 第一阶段 MVP 架构
+
+- 状态：已确认
+- 日期：2026-07-22
+- 阶段：Phase 1 / MVP
+
+## 1. 目标
+
+第一阶段要建立一个可以持续演进的最小闭环：用户在浏览器输入消息，FastAPI 接收并校验请求，通过统一的 LLM 接口调用本地模型，最后把回答返回页面。
+
+完成标准：
+
+- FastAPI 能够启动并提供健康检查
+- `POST /chat` 能够完成一次非流式聊天
+- 同一套业务代码能通过配置切换 Ollama、LM Studio 和其他 OpenAI-compatible API
+- Web 页面能够发送消息并展示回答
+- 应用能够通过 Docker 运行并访问宿主机推理服务
+- 核心模块具有单元测试和必要的集成测试
+
+## 2. 本阶段不解决的问题
+
+为了先理解一次 LLM 调用的完整链路，本阶段明确不实现：
+
+- 对话持久化和数据库
+- 用户认证和多用户隔离
+- 文件操作与 Tool Calling
+- RAG、Embedding 和向量数据库
+- Agent Loop、Planner、Memory 和 LangGraph
+- MCP
+- 图片、音频等多模态输入
+- 流式响应
+- 在应用容器内运行或管理 GPU 模型
+
+这些能力需要建立在稳定的模型调用边界之上，提前加入会使问题定位和学习成本显著增加。
+
+## 3. 已确认的架构决策
+
+| 决策 | 选择 | 原因 |
+|---|---|---|
+| Python 环境 | Miniconda `LocalPilot` | 与本机现有开发方式一致，便于后续管理 PyTorch 等 AI 依赖 |
+| Python 版本 | 3.12 | 兼顾现代类型系统、FastAPI 生态与后续 AI 库兼容性 |
+| Web 框架 | FastAPI | 异步 I/O、类型校验和 OpenAPI 支持适合模型 API 服务 |
+| 首个推理后端 | Ollama | 本机已经安装并验证 GPU 推理正常 |
+| 主模型 | `qwen3:14b` | 中文、通用推理、代码和后续工具调用能力较均衡 |
+| 模型协议 | OpenAI-compatible Chat Completions | Ollama、LM Studio 和其他兼容服务可共享一个适配器 |
+| 响应方式 | 非流式 | 先验证请求、适配器、异常映射和完整响应链路 |
+| Web 技术 | 原生 HTML、CSS、JavaScript | MVP 无需引入 Node.js 构建链，减少无关复杂度 |
+| Web 部署 | FastAPI 同源托管静态文件 | 避免 MVP 阶段的跨域和双服务部署问题 |
+| 会话状态 | 无状态 | 前端在每次请求中提交需要的消息历史，暂不引入数据库 |
+
+### 3.1 模型运行基线
+
+当前本地基线：
+
+- 模型：`qwen3:14b`
+- 量化：Q4_K_M
+- 模型文件大小：约 9.3GB
+- GPU：NVIDIA GeForce RTX 4070 Ti SUPER 16GB
+- 系统内存：32GB
+- 验证结果：`ollama ps` 显示 `100% GPU`
+
+尽管模型声明支持更长上下文，MVP 的应用侧对话历史预算先控制在约 8K tokens。模型权重之外还需要 KV Cache 和运行时显存，上下文预算必须根据实际显存和延迟测试逐步调整。
+
+## 4. 总体架构
+
+```mermaid
+flowchart LR
+    UI["浏览器 Web UI"] -->|"POST /chat"| API["FastAPI API 层"]
+    API --> SERVICE["ChatService"]
+    SERVICE --> PORT["LLMClient 接口"]
+    PORT --> ADAPTER["OpenAI-compatible 适配器"]
+    ADAPTER --> OLLAMA["Ollama"]
+    ADAPTER --> LMSTUDIO["LM Studio"]
+    ADAPTER --> OTHER["其他兼容 API"]
+```
+
+职责边界：
+
+- Web UI：收集输入、维护当前页面的消息历史、展示加载状态和回答
+- API 层：HTTP 参数校验、状态码和响应序列化
+- ChatService：执行聊天用例，不依赖具体模型厂商
+- LLMClient：定义应用需要的模型能力
+- LLM Adapter：把领域消息转换为上游协议并解析结果
+- 推理服务：加载模型并执行 token 推理
+
+## 5. 建议目录结构
+
+```text
+LocalPilot/
+├── src/
+│   └── localpilot/
+│       ├── main.py
+│       ├── api/
+│       │   ├── dependencies.py
+│       │   ├── routes/
+│       │   │   ├── chat.py
+│       │   │   └── health.py
+│       │   └── schemas/
+│       │       └── chat.py
+│       ├── services/
+│       │   └── chat.py
+│       ├── llm/
+│       │   ├── base.py
+│       │   ├── openai_compatible.py
+│       │   └── factory.py
+│       └── core/
+│           ├── config.py
+│           ├── exceptions.py
+│           └── logging.py
+├── frontend/
+│   ├── index.html
+│   ├── app.js
+│   └── styles.css
+├── tests/
+│   ├── unit/
+│   └── integration/
+├── docs/
+│   └── architecture/
+├── environment.yml
+├── .env.example
+├── Dockerfile
+├── compose.yaml
+├── pyproject.toml
+└── README.md
+```
+
+`api`、`services` 和 `llm` 分别表示传输层、用例层和基础设施边界。MVP 不引入完整的领域驱动目录和 Repository 层，避免只有形式而没有实际业务价值的抽象。
+
+## 6. LLM 抽象
+
+聊天业务只依赖一个最小接口：
+
+```text
+LLMClient.chat(messages, options) -> ChatResult
+```
+
+第一阶段只有一个 `OpenAICompatibleLLMClient` 实现。Ollama、LM Studio 和其他兼容服务通过配置使用同一实现，而不是复制三套客户端代码。
+
+应用层不能接触以下信息：
+
+- 上游 URL 拼接规则
+- API Key 和认证头
+- 上游 SDK 响应对象
+- 厂商特有异常
+
+如果后续需要 Ollama 原生 API 或特定模型能力，再新增适配器，不修改 `ChatService`。
+
+## 7. API 契约
+
+### 7.1 健康检查
+
+```http
+GET /health
+```
+
+`/health` 只表示 LocalPilot 应用进程可用，不强制模型已经加载，避免 Docker 健康检查与大模型冷启动耦合。
+
+### 7.2 聊天
+
+```http
+POST /chat
+Content-Type: application/json
+```
+
+请求示例：
+
+```json
+{
+  "messages": [
+    {"role": "system", "content": "你是 LocalPilot。"},
+    {"role": "user", "content": "请介绍你自己。"}
+  ],
+  "model": null,
+  "temperature": 0.7
+}
+```
+
+响应示例：
+
+```json
+{
+  "message": {
+    "role": "assistant",
+    "content": "我是运行在本地模型之上的 LocalPilot。"
+  },
+  "model": "qwen3:14b",
+  "usage": null
+}
+```
+
+约束：
+
+- `model` 为空时使用服务端默认模型
+- 第一阶段只接受 `system`、`user` 和 `assistant` 消息
+- `base_url` 和 `api_key` 不能由浏览器请求指定
+- 第一阶段返回完整 JSON，不返回 SSE 流
+- API 层限制消息数量、单条长度和总历史预算
+
+## 8. 配置
+
+配置只从环境变量和 `.env` 文件读取，`.env` 不进入 Git：
+
+```text
+LOCALPILOT_LLM_PROVIDER=ollama
+LOCALPILOT_LLM_BASE_URL=http://127.0.0.1:11434/v1
+LOCALPILOT_LLM_API_KEY=ollama
+LOCALPILOT_LLM_MODEL=qwen3:14b
+LOCALPILOT_LLM_TIMEOUT_SECONDS=120
+```
+
+Ollama 本机运行顺序：
+
+```powershell
+ollama serve
+ollama run qwen3:14b
+```
+
+应用直接在宿主机运行时，默认连接 `127.0.0.1:11434`。应用运行在 Docker 容器时，不能使用容器自己的 `127.0.0.1` 访问宿主机，而应使用：
+
+```text
+http://host.docker.internal:11434/v1
+```
+
+Linux Docker 环境通过 Compose 的 `host-gateway` 映射提供相同主机名。
+
+## 9. Python 环境和依赖管理
+
+项目使用 `environment.yml` 作为 Conda 环境声明，环境名称固定为 `LocalPilot`。下一实施步骤将通过声明文件创建环境，而不是只在本机手工安装依赖，以便其他开发者能够复现。
+
+原则：
+
+- Conda 管理 Python 解释器和项目依赖环境
+- `environment.yml` 只声明直接依赖
+- `pyproject.toml` 保存项目元数据、包结构和工具配置
+- 依赖版本在完成首次可运行验证后再固定，不在架构阶段猜测版本
+
+## 10. 运行时与资源管理
+
+FastAPI 启动时创建一个可复用的异步 LLM 客户端，并在应用关闭时释放连接池。不能为每次 `/chat` 请求创建新的 HTTP 客户端，否则会增加连接建立开销并使资源回收更困难。
+
+第一版为非流式调用，页面请求流程如下：
+
+1. Web UI 显示“正在生成”状态
+2. FastAPI 校验消息和选项
+3. ChatService 调用 LLMClient
+4. Adapter 请求 Ollama 的兼容接口
+5. 完整回答生成后一次性返回
+6. Web UI 把 assistant 消息加入历史
+
+## 11. 异常与安全边界
+
+统一错误映射：
+
+| 场景 | HTTP 状态码 |
+|---|---:|
+| 请求字段或消息不合法 | 422 |
+| 模型服务不可连接 | 503 |
+| 模型生成超时 | 504 |
+| 上游返回无法解析的响应 | 502 |
+
+安全原则：
+
+- API Key 只来自服务端环境变量
+- 不允许请求动态指定任意模型服务 URL
+- 日志不记录 API Key
+- 默认不完整记录用户对话内容
+- LocalPilot 和 Ollama 默认只面向本机或受信网络
+
+## 12. 测试策略
+
+### 单元测试
+
+- 使用 Fake LLMClient 测试 ChatService
+- 测试请求和响应 schema
+- 测试配置默认值及必填项
+- 测试上游异常到应用异常的转换
+
+### API 测试
+
+- 使用替代依赖调用 `/health` 和 `/chat`
+- 测试成功、校验失败、模型不可用和超时场景
+- 自动化测试不依赖本机必须安装 Ollama
+
+### 集成测试
+
+- 单独标记需要 Ollama 的测试
+- 验证 `qwen3:14b` 能返回非空回答
+- 验证模型名和角色映射正确
+- 集成测试不作为普通单元测试的前置条件
+
+### Docker 冒烟测试
+
+- 容器能够启动
+- `/health` 返回 200
+- 容器能够通过 `host.docker.internal` 调用宿主机 Ollama
+- 浏览器页面能够完成一次聊天
+
+## 13. 实施切片
+
+后续每个切片独立实现、测试、更新文档并提交：
+
+1. `docs: define phase one MVP architecture`
+2. `chore: initialize Python project structure`
+3. `feat: add FastAPI application and health endpoint`
+4. `feat: add LLM client abstraction`
+5. `feat: implement OpenAI-compatible chat endpoint`
+6. `feat: add minimal chat web interface`
+7. `build: add Docker runtime`
+
+架构允许未来增加流式接口，但第一阶段不会为了预留能力提前实现 SSE、异步生成器或流式 Tool Call 聚合。

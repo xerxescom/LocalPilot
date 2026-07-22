@@ -1,2 +1,54 @@
 # LocalPilot
-基于本地大语言模型构建个人智能助手，通过Agent架构实现文件管理、知识检索、代码分析和自动化任务执行。使用LangGraph实现任务规划与工具调用，结合RAG构建个人知识库，并通过FastAPI完成模型推理服务化。
+
+LocalPilot 是一个以本地大语言模型为核心的个人桌面智能助手。项目将按照真实工程流程逐步实现本地聊天、文件工具、RAG 知识库、Agent、模型部署优化、MCP 和多模态能力。
+
+## 当前进度
+
+项目目前处于 **第一阶段：MVP**。
+
+当前已完成：
+
+- 第一阶段需求边界
+- MVP 架构设计
+- 本地推理方案确认
+- 主模型和运行方式确认
+
+尚未开始编写 FastAPI 业务代码。
+
+## 第一阶段 MVP
+
+第一阶段只实现以下能力：
+
+- 通过 Ollama、LM Studio 或其他 OpenAI-compatible API 调用本地模型
+- 提供非流式 `POST /chat` 接口
+- 提供简单 Web 聊天页面
+- 支持本地运行和 Docker 运行
+- 建立配置、日志、异常处理和测试基础
+
+本阶段不包含数据库、RAG、Tool Calling、Agent、LangGraph、MCP 和多模态处理。
+
+## 已确认的开发环境
+
+- Python 环境：Miniconda，环境名 `LocalPilot`
+- 首个推理后端：Ollama
+- 首个聊天模型：`qwen3:14b`
+- 模型运行：宿主机先启动 `ollama serve`，再加载或调用模型
+- GPU：NVIDIA GeForce RTX 4070 Ti SUPER 16GB
+- 模型验证：`ollama ps` 显示 `100% GPU`
+- 第一版响应模式：非流式
+
+## 架构文档
+
+- [第一阶段 MVP 架构](docs/architecture/phase-1-mvp.md)
+
+## 后续路线
+
+1. 第一阶段：本地 LLM 聊天、FastAPI、Web UI、Docker
+2. 第二阶段：文件工具与 Tool Calling
+3. 第三阶段：PDF、Markdown、TXT 本地知识库 RAG
+4. 第四阶段：Agent Loop、Planner、Memory、LangGraph
+5. 第五阶段：Transformers、vLLM 和 GPU 推理优化
+6. 第六阶段：MCP 扩展
+7. 第七阶段：多模态能力
+
+项目会按小阶段推进，每个阶段依次完成设计、实现、测试、文档同步和 Git 提交。
