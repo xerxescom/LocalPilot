@@ -12,6 +12,8 @@ LocalPilot 是一个以本地大语言模型为核心的个人桌面智能助手
 - MVP 架构设计
 - 本地推理方案确认
 - 主模型和运行方式确认
+- Miniconda 环境声明
+- Python 项目基础结构和开发工具配置
 
 尚未开始编写 FastAPI 业务代码。
 
@@ -36,6 +38,29 @@ LocalPilot 是一个以本地大语言模型为核心的个人桌面智能助手
 - GPU：NVIDIA GeForce RTX 4070 Ti SUPER 16GB
 - 模型验证：`ollama ps` 显示 `100% GPU`
 - 第一版响应模式：非流式
+
+## 开发环境
+
+首次创建环境：
+
+```powershell
+conda env create -f environment.yml
+conda activate LocalPilot
+```
+
+`environment.yml` 发生变化后更新环境：
+
+```powershell
+conda env update --name LocalPilot --file environment.yml --prune
+```
+
+基础质量检查：
+
+```powershell
+pytest
+ruff check .
+mypy
+```
 
 ## 架构文档
 
