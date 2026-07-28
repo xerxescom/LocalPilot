@@ -51,13 +51,30 @@ class ChatRequest(_StrictAPIModel):
     messages: list[ChatMessageRequest] = Field(
         min_length=1,
         max_length=MAX_MESSAGES,
+        description="完整聊天历史，至少包含一条消息。",
     )
-    model: str | None = Field(default=None, max_length=200)
-    temperature: float | None = Field(default=None, ge=0, le=2)
+    model: str | None = Field(
+        default=None,
+        max_length=200,
+        description=(
+            "可选的单次模型覆盖。省略时使用服务端 "
+            "LOCALPILOT_LLM_MODEL 配置。"
+        ),
+    )
+    temperature: float | None = Field(
+        default=None,
+        ge=0,
+        le=2,
+        description="采样温度。省略时不发送该字段，由模型服务使用默认值。",
+    )
     max_tokens: int | None = Field(
         default=None,
         ge=1,
         le=MAX_OUTPUT_TOKENS,
+        description=(
+            "本次调用的最大生成 token 数。省略时不发送该字段，"
+            "由模型服务使用默认值。"
+        ),
     )
 
     @field_validator("model")

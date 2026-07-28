@@ -85,6 +85,34 @@ def test_chat_returns_assistant_message_and_forwards_options() -> None:
     ]
 
 
+def test_chat_openapi_explains_defaults_and_provides_examples() -> None:
+    """OpenAPI 应区分省略字段与显式覆盖，避免把示例误认为默认值。"""
+    schema = create_app().openapi()
+    chat_operation = schema["paths"]["/chat"]["post"]
+    media_type = chat_operation["requestBody"]["content"]["application/json"]
+    examples = media_type["examples"]
+    chat_schema = schema["components"]["schemas"]["ChatRequest"]
+
+    assert examples["server_defaults"]["value"] == {
+        "messages": [
+            {
+                "role": "user",
+                "content": "请用一句话介绍 LocalPilot。",
+            }
+        ]
+    }
+    assert examples["override_generation_options"]["value"]["model"] == "qwen3:14b"
+    assert "LOCALPILOT_LLM_MODEL" in (
+        chat_schema["properties"]["model"]["description"]
+    )
+    assert "模型服务使用默认值" in (
+        chat_schema["properties"]["temperature"]["description"]
+    )
+    assert "模型服务使用默认值" in (
+        chat_schema["properties"]["max_tokens"]["description"]
+    )
+
+
 @pytest.mark.parametrize(
     "payload",
     [

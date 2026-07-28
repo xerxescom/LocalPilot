@@ -91,6 +91,16 @@ Copy-Item .env.example .env
 
 `.env` 只保存本机配置并已被 Git 忽略；`.env.example` 只提供不含真实密钥的配置模板。
 
+`POST /chat` 中三个可选字段的省略行为：
+
+| 请求字段 | 省略后的行为 |
+|---|---|
+| `model` | 使用 `LOCALPILOT_LLM_MODEL`，当前默认是 `qwen3:14b` |
+| `temperature` | 不发送给上游，由 Ollama 或其他模型服务使用默认值 |
+| `max_tokens` | 不发送给上游，由 Ollama 或其他模型服务使用默认值 |
+
+Swagger 的 Request Body 提供“使用服务端默认值”和“覆盖模型与生成参数”两个示例。示例值用于调试，不代表写死在 API 契约中的默认值。
+
 ## 启动 API
 
 Windows 开发环境推荐使用统一启动脚本。脚本会检测并按需启动 Ollama，然后通过 `LocalPilot` Conda 环境启动 Uvicorn：

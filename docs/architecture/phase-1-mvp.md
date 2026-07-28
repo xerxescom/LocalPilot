@@ -217,6 +217,8 @@ Content-Type: application/json
 
 Schema 提供到领域模型的显式转换方法，路由不会把 Pydantic 对象直接传入 LLM Adapter。这样 HTTP 契约变化和模型协议变化分别被限制在传输层与适配器层。
 
+OpenAPI 使用两组 Request Body 示例分别说明“省略可选字段”和“显式覆盖生成参数”。运行时环境变量可能改变默认模型，因此不能把当前 `qwen3:14b` 配置写成 `model` 字段的静态 Schema 默认值；字段说明应明确指出 `model` 回退到服务端配置，而 `temperature` 和 `max_tokens` 省略时不发送给上游。
+
 ## 8. 配置
 
 配置只从环境变量和 `.env` 文件读取，`.env` 不进入 Git：
