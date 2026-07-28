@@ -8,7 +8,7 @@
 当脚本退出时，只停止由本脚本创建的 Ollama 进程。
 
 .PARAMETER ApiPort
-LocalPilot API 监听端口，默认使用 8001，避免与本机 ComfyUI 的 8000 冲突。
+LocalPilot API 监听端口，默认使用 8081，避免与本机 ComfyUI 的 8000 冲突。
 
 .PARAMETER CondaEnvironment
 运行 Uvicorn 的 Conda 环境名称，默认是 LocalPilot。
@@ -23,13 +23,13 @@ LocalPilot API 监听端口，默认使用 8001，避免与本机 ComfyUI 的 80
 .\scripts\start-dev.cmd
 
 .EXAMPLE
-.\scripts\start-dev.cmd -ApiPort 8010 -NoReload
+.\scripts\start-dev.cmd -ApiPort 8090 -NoReload
 #>
 
 [CmdletBinding()]
 param(
     [ValidateRange(1, 65535)]
-    [int]$ApiPort = 8001,
+    [int]$ApiPort = 8081,
 
     [ValidateNotNullOrEmpty()]
     [string]$CondaEnvironment = "LocalPilot",

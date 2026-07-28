@@ -239,7 +239,7 @@ ollama serve
 ollama run qwen3:14b
 ```
 
-Windows 本地开发通过 `scripts/start-dev.ps1` 统一管理启动顺序：脚本先调用 Ollama 健康接口，未运行时在后台执行 `ollama serve`，就绪后再通过 `conda run --name LocalPilot` 启动前台 Uvicorn。`scripts/start-dev.cmd` 是兼容 Windows Execution Policy 的薄启动入口，只对当前 PowerShell 子进程使用 Bypass，不修改持久系统配置。脚本退出时只停止自己创建的 Ollama 进程，不会关闭用户原本已经运行的服务。默认 API 端口为 8001，以避开当前开发机上 ComfyUI 使用的 8000。
+Windows 本地开发通过 `scripts/start-dev.ps1` 统一管理启动顺序：脚本先调用 Ollama 健康接口，未运行时在后台执行 `ollama serve`，就绪后再通过 `conda run --name LocalPilot` 启动前台 Uvicorn。`scripts/start-dev.cmd` 是兼容 Windows Execution Policy 的薄启动入口，只对当前 PowerShell 子进程使用 Bypass，不修改持久系统配置。脚本退出时只停止自己创建的 Ollama 进程，不会关闭用户原本已经运行的服务。默认 API 端口为 8081，以避开当前开发机上 ComfyUI 使用的 8000。
 
 应用直接在宿主机运行时，默认连接 `127.0.0.1:11434`。应用运行在 Docker 容器时，不能使用容器自己的 `127.0.0.1` 访问宿主机，而应使用：
 
