@@ -103,14 +103,15 @@ LocalPilot/
 │       │   ├── base.py
 │       │   ├── openai_compatible.py
 │       │   └── factory.py
-│       └── core/
-│           ├── config.py
-│           ├── exceptions.py
-│           └── logging.py
-├── frontend/
-│   ├── index.html
-│   ├── app.js
-│   └── styles.css
+│       ├── core/
+│       │   ├── config.py
+│       │   ├── exceptions.py
+│       │   └── logging.py
+│       └── web/
+│           ├── index.html
+│           └── assets/
+│               ├── app.js
+│               └── styles.css
 ├── tests/
 │   ├── unit/
 │   └── integration/
@@ -219,6 +220,20 @@ Schema 提供到领域模型的显式转换方法，路由不会把 Pydantic 对
 
 OpenAPI 使用两组 Request Body 示例分别说明“省略可选字段”和“显式覆盖生成参数”。运行时环境变量可能改变默认模型，因此不能把当前 `qwen3:14b` 配置写成 `model` 字段的静态 Schema 默认值；字段说明应明确指出 `model` 回退到服务端配置，而 `temperature` 和 `max_tokens` 省略时不发送给上游。
 
+### 7.3 Web 聊天界面
+
+FastAPI 在 `/` 返回 `index.html`，并在 `/assets` 同源托管 JavaScript 和 CSS。资源位于 `src/localpilot/web` 且通过 setuptools package data 声明，避免安装 Wheel 或改变工作目录后丢失静态文件。
+
+浏览器仅维护当前页面会话：
+
+- 成功发送的 user 消息和成功返回的 assistant 消息进入后续 `/chat` 历史
+- 刷新或点击“清空当前对话”会丢弃页面内状态
+- 可选生成设置为空时不进入请求 JSON
+- 请求期间锁定输入和设置，避免重复并发提交
+- 模型回答使用 `textContent` 作为纯文本渲染，不执行模型产生的 HTML
+
+第一版不引入 Markdown 渲染、消息持久化、流式 token 展示或前端框架。它们分别需要内容清洗、数据库、SSE 和构建链等新的设计边界，应在当前闭环稳定后独立推进。
+
 ## 8. 配置
 
 配置只从环境变量和 `.env` 文件读取，`.env` 不进入 Git：
@@ -313,6 +328,7 @@ FastAPI 启动时创建一个可复用的异步 LLM 客户端，并在应用关�
 
 - 使用替代依赖调用 `/health` 和 `/chat`
 - 测试成功、校验失败、模型不可用和超时场景
+- 验证 `/`、JavaScript 和 CSS 能由 FastAPI 同源返回
 - 自动化测试不依赖本机必须安装 Ollama
 
 ### 集成测试

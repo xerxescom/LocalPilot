@@ -14,7 +14,12 @@ dependencies = []
 where = ["src"]
 
 [tool.setuptools.package-data]
-localpilot = ["py.typed"]
+localpilot = [
+    "py.typed",
+    "web/*.html",
+    "web/assets/*.css",
+    "web/assets/*.js",
+]
 
 [tool.pytest.ini_options]
 # importlib 模式按完整模块路径加载测试，避免不同测试目录中的同名文件冲突。

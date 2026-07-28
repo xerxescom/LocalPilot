@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta
+      name="description"
+      content="LocalPilot 本地 AI 桌面助手聊天界面"
+    >
+    <title>LocalPilot</title>
+    <link rel="stylesheet" href="/assets/styles.css">
+    <script src="/assets/app.js" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="LocalPilot 设置">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">LP</div>
+          <div>
+            <p class="brand-name">LocalPilot</p>
+            <p class="brand-caption">Local-first AI</p>
+          </div>
+        </div>
+
+        <div class="connection" id="connection-status" aria-live="polite">
+          <span class="connection-dot" aria-hidden="true"></span>
+          <span class="connection-text">正在检查 API</span>
+        </div>
+
+        <section class="settings" aria-labelledby="settings-title">
+          <div class="section-heading">
+            <h2 id="settings-title">生成设置</h2>
+            <span>可选</span>
+          </div>
+
+          <label class="field">
+            <span>模型</span>
+            <input
+              id="model"
+              name="model"
+              type="text"
+              maxlength="200"
+              placeholder="服务端默认"
+              autocomplete="off"
+            >
+          </label>
+
+          <div class="field-row">
+            <label class="field">
+              <span>温度</span>
+              <input
+                id="temperature"
+                name="temperature"
+                type="number"
+                min="0"
+                max="2"
+                step="0.1"
+                placeholder="模型默认"
+              >
+            </label>
+
+            <label class="field">
+              <span>输出上限</span>
+              <input
+                id="max-tokens"
+                name="max_tokens"
+                type="number"
+                min="1"
+                max="8192"
+                step="1"
+                placeholder="模型默认"
+              >
+            </label>
+          </div>
+
+          <p class="settings-note">
+            留空时不覆盖，由 LocalPilot 或模型服务使用默认值。
+          </p>
+        </section>
+
+        <button class="clear-button" id="clear-conversation" type="button">
+          <span aria-hidden="true">↺</span>
+          清空当前对话
+        </button>
+
+        <div class="privacy-note">
+          <span aria-hidden="true">●</span>
+          对话仅保存在当前页面
+        </div>
+      </aside>
+
+      <main class="chat-panel">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">本地模型会话</p>
+            <h1>新对话</h1>
+          </div>
+          <a class="docs-link" href="/docs" target="_blank" rel="noreferrer">
+            API 文档
+            <span aria-hidden="true">↗</span>
+          </a>
+        </header>
+
+        <section
+          class="conversation"
+          id="conversation"
+          aria-label="聊天消息"
+          aria-live="polite"
+        >
+          <div class="empty-state" id="empty-state">
+            <div class="empty-mark" aria-hidden="true">LP</div>
+            <p class="eyebrow">LOCALPILOT</p>
+            <h2>从本地开始思考</h2>
+            <p class="empty-description">
+              消息通过本机 FastAPI 发送给 Ollama，当前页面负责维护会话历史。
+            </p>
+            <div class="suggestions" aria-label="建议问题">
+              <button type="button" data-prompt="请用三句话介绍 LocalPilot。">
+                介绍 LocalPilot
+              </button>
+              <button type="button" data-prompt="解释 FastAPI 依赖注入的工作方式。">
+                解释依赖注入
+              </button>
+              <button type="button" data-prompt="给我一个今天可以完成的 Python 学习任务。">
+                生成学习任务
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <div class="error-banner" id="error-banner" role="alert" hidden>
+          <span class="error-icon" aria-hidden="true">!</span>
+          <span id="error-message"></span>
+          <button id="dismiss-error" type="button" aria-label="关闭错误提示">
+            ×
+          </button>
+        </div>
+
+        <form class="composer" id="chat-form">
+          <label class="sr-only" for="message-input">输入消息</label>
+          <textarea
+            id="message-input"
+            name="message"
+            rows="1"
+            maxlength="8000"
+            placeholder="给 LocalPilot 发送消息…"
+            required
+          ></textarea>
+          <button class="send-button" id="send-button" type="submit">
+            <span class="send-label">发送</span>
+            <span class="send-icon" aria-hidden="true">↑</span>
+          </button>
+          <div class="composer-meta">
+            <span>Enter 发送 · Shift + Enter 换行</span>
+            <span>非流式响应</span>
+          </div>
+        </form>
+      </main>
+    </div>
+  </body>
+</html>

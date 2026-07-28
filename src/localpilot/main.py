@@ -4,8 +4,10 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
 from localpilot.api.exception_handlers import register_exception_handlers
+from localpilot.api.routes import web
 from localpilot.api.routes.chat import router as chat_router
 from localpilot.api.routes.health import router as health_router
 from localpilot.core.config import LLMSettings
@@ -41,6 +43,12 @@ def create_app() -> FastAPI:
     register_exception_handlers(application)
     application.include_router(health_router)
     application.include_router(chat_router)
+    application.include_router(web.router)
+    application.mount(
+        "/assets",
+        StaticFiles(directory=web.WEB_ASSETS_DIRECTORY),
+        name="web-assets",
+    )
     return application
 
 
