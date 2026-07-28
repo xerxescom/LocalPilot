@@ -93,17 +93,35 @@ Copy-Item .env.example .env
 
 ## 启动 API
 
-开发模式启动：
+Windows 开发环境推荐使用统一启动脚本。脚本会检测并按需启动 Ollama，然后通过 `LocalPilot` Conda 环境启动 Uvicorn：
 
 ```powershell
+.\scripts\start-dev.cmd
+```
+
+`.cmd` 入口只为当前启动进程绕过 PowerShell Execution Policy，不修改用户或系统的持久策略。核心启动逻辑和中文注释位于 `scripts/start-dev.ps1`。
+
+脚本默认监听 `127.0.0.1:8001`，因为当前开发机的 `8000` 已被 ComfyUI 使用。端口也可以覆盖：
+
+```powershell
+.\scripts\start-dev.cmd -ApiPort 8010
+```
+
+脚本无需执行交互式的 `ollama run qwen3:14b`；第一次 `/chat` 请求会让 Ollama 自动加载已下载的模型。`ollama run` 仍可用于在命令行中单独验证模型。
+
+如需手动分别启动服务，请在两个 PowerShell 窗口中执行：
+
+```powershell
+ollama serve
+
 conda activate LocalPilot
-uvicorn localpilot.main:app --app-dir src --reload
+uvicorn localpilot.main:app --app-dir src --host 127.0.0.1 --port 8001 --reload
 ```
 
 健康检查：
 
 ```powershell
-Invoke-RestMethod http://127.0.0.1:8000/health
+Invoke-RestMethod http://127.0.0.1:8001/health
 ```
 
 预期响应：
@@ -125,7 +143,7 @@ $chatBody = @{
 } | ConvertTo-Json -Depth 5
 
 Invoke-RestMethod `
-    -Uri http://127.0.0.1:8000/chat `
+    -Uri http://127.0.0.1:8001/chat `
     -Method Post `
     -ContentType "application/json" `
     -Body $chatBody
@@ -133,7 +151,7 @@ Invoke-RestMethod `
 
 模型连接失败返回 `503`，模型生成超时返回 `504`，上游异常或无法解析的响应返回 `502`。接口不会把上游响应正文、提示词或 API Key 放进错误响应。
 
-交互式 API 文档位于 `http://127.0.0.1:8000/docs`。`--reload` 只用于本地开发，生产运行不会启用代码自动重载。
+交互式 API 文档位于 `http://127.0.0.1:8001/docs`。`--reload` 只用于本地开发，生产运行不会启用代码自动重载。
 
 ### 运行真实 Ollama 集成测试
 
