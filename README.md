@@ -29,8 +29,9 @@ LocalPilot 是一个以本地大语言模型为核心的个人桌面智能助手
 - LocalPilot API/Web 多阶段 Docker 镜像
 - 容器到宿主机 Ollama 的调用链路
 - 非 root、只读文件系统和容器健康检查
+- 第一阶段 MVP 验收记录和已知限制基线
 
-下一步先进行第一阶段验收与知识回顾，再进入第二阶段的文件工具和 Tool Calling 设计。
+下一步进入第二阶段需求分析，先设计文件访问授权与 Tool Calling 安全边界。
 
 ## 第一阶段 MVP
 
@@ -275,6 +276,7 @@ Qwen3 是思考模型，思考内容同样占用生成 token。`max_tokens` 过�
 ## 架构文档
 
 - [第一阶段 MVP 架构](docs/architecture/phase-1-mvp.md)
+- [第一阶段 MVP 验收记录](docs/acceptance/phase-1-mvp.md)
 
 ## 后续路线
 
