@@ -119,6 +119,7 @@ LocalPilot/
 │   └── architecture/
 ├── environment.yml
 ├── .env.example
+├── .dockerignore
 ├── Dockerfile
 ├── compose.yaml
 ├── pyproject.toml
@@ -284,7 +285,32 @@ MVP 默认不主动设置 `max_tokens`，由模型服务使用其默认输出预
 
 editable 安装只在环境中记录源码位置，修改 `src/` 后立即生效，适合本地开发。LocalPilot 可以像普通已安装包一样被 Uvicorn 导入，启动命令不再需要用 `--app-dir src` 临时修改模块搜索路径。依赖或项目元数据变化时仍需重新执行 `conda env update --name LocalPilot --file environment.yml --prune`。
 
-## 10. 运行时与资源管理
+## 10. Docker 运行设计
+
+第一阶段只容器化 LocalPilot API、Web 静态资源和 Python 运行依赖。Ollama 进程、模型文件与 GPU 推理继续留在宿主机，因此 LocalPilot 镜像：
+
+- 不使用 CUDA 基础镜像，也不申请 Docker GPU 设备
+- 不安装 Ollama，不复制或挂载模型目录
+- 不挂载项目源码，不使用 Uvicorn `--reload`
+- 通过 `host.docker.internal:11434` 调用宿主机 Ollama
+
+`Dockerfile` 使用 builder 和 runtime 两个阶段。builder 根据 `pyproject.toml` 构建 LocalPilot 及全部运行依赖的 wheelhouse；runtime 只从 wheelhouse 离线安装，不保留构建环境。基础镜像固定为官方 `python:3.12.13-slim-bookworm` 的多平台摘要，避免同名标签更新造成无提示漂移。Python 依赖仍是兼容版本区间，完整的逐包锁定留给后续 CI 可复现性切片。
+
+运行阶段使用 UID/GID 10001 的 `localpilot` 用户。Compose 进一步启用：
+
+- 只读根文件系统和容量受限的 `/tmp`
+- `no-new-privileges`
+- 仅绑定宿主机 `127.0.0.1:8081`
+- `init` 进程和 10 秒优雅停止时间
+- Linux 所需的 `host.docker.internal:host-gateway` 映射
+
+当前没有任何目录挂载。第二阶段文件工具需要访问本地文件时，必须先定义授权根目录、只读/可写边界和路径逃逸防护，再增加最小范围挂载，不能直接把整个宿主机磁盘交给容器。
+
+镜像 `HEALTHCHECK` 只调用 `/health`，用于判断 FastAPI 进程是否存活。它不探测 Ollama，也不触发模型加载；模型服务不可用继续由 `/chat` 返回 503/504。这是存活检查与外部依赖就绪状态的区分，后续如果编排系统确实需要 readiness，再单独设计 `/ready`。
+
+Compose 默认读取 `LOCALPILOT_API_PORT` 覆盖宿主机端口，并使用 `LOCALPILOT_DOCKER_LLM_BASE_URL` 覆盖容器专用模型地址。特意不直接复用宿主机的 `LOCALPILOT_LLM_BASE_URL=http://127.0.0.1:11434/v1`，避免把宿主机回环地址错误带进容器。
+
+## 11. 运行时与资源管理
 
 FastAPI 启动时创建一个可复用的异步 LLM 客户端，并在应用关闭时释放连接池。不能为每次 `/chat` 请求创建新的 HTTP 客户端，否则会增加连接建立开销并使资源回收更困难。
 
@@ -299,7 +325,7 @@ FastAPI 启动时创建一个可复用的异步 LLM 客户端，并在应用关�
 5. 完整回答生成后一次性返回
 6. Web UI 把 assistant 消息加入历史
 
-## 11. 异常与安全边界
+## 12. 异常与安全边界
 
 统一错误映射：
 
@@ -318,7 +344,7 @@ FastAPI 启动时创建一个可复用的异步 LLM 客户端，并在应用关�
 - 默认不完整记录用户对话内容
 - LocalPilot 和 Ollama 默认只面向本机或受信网络
 
-## 12. 测试策略
+## 13. 测试策略
 
 ### 单元测试
 
@@ -348,10 +374,12 @@ FastAPI 启动时创建一个可复用的异步 LLM 客户端，并在应用关�
 - `/health` 返回 200
 - 容器能够通过 `host.docker.internal` 调用宿主机 Ollama
 - 浏览器页面能够完成一次聊天
+- 容器使用非 root 用户和只读根文件系统
+- `ollama ps` 仍显示宿主机模型使用 `100% GPU`
 
-## 13. 实施切片
+## 14. 实施切片
 
-后续每个切片独立实现、测试、更新文档并提交：
+第一阶段按照独立实现、测试、更新文档和提交的方式完成以下核心切片：
 
 1. `docs: define phase one MVP architecture`
 2. `chore: initialize Python project structure`
@@ -360,6 +388,7 @@ FastAPI 启动时创建一个可复用的异步 LLM 客户端，并在应用关�
 5. `feat: add OpenAI-compatible LLM adapter`
 6. `feat: implement OpenAI-compatible chat endpoint`
 7. `feat: add minimal chat web interface`
-8. `build: add Docker runtime`
+8. `build: declare project dependencies`
+9. `build: add Docker runtime`
 
 架构允许未来增加流式接口，但第一阶段不会为了预留能力提前实现 SSE、异步生成器或流式 Tool Call 聚合。

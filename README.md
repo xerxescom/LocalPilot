@@ -4,7 +4,7 @@ LocalPilot 是一个以本地大语言模型为核心的个人桌面智能助手
 
 ## 当前进度
 
-项目目前处于 **第一阶段：MVP**。
+项目已完成 **第一阶段：MVP** 的工程闭环。
 
 当前已完成：
 
@@ -26,8 +26,11 @@ LocalPilot 是一个以本地大语言模型为核心的个人桌面智能助手
 - 页面内消息历史、生成设置、加载状态和错误提示
 - Python 运行依赖、开发依赖和 Wheel 元数据声明
 - Conda 环境中的 LocalPilot editable 安装
+- LocalPilot API/Web 多阶段 Docker 镜像
+- 容器到宿主机 Ollama 的调用链路
+- 非 root、只读文件系统和容器健康检查
 
-下一步将补充 Docker 运行环境，完成第一阶段 MVP 的最后一个基础设施切片。
+下一步先进行第一阶段验收与知识回顾，再进入第二阶段的文件工具和 Tool Calling 设计。
 
 ## 第一阶段 MVP
 
@@ -201,6 +204,63 @@ http://127.0.0.1:8081/
 
 当前会话只存在于页面内存中，刷新后清空。第一版将模型回答作为纯文本展示，不解析 Markdown 或模型返回的 HTML，避免在尚未建立内容清洗边界时引入 XSS 风险。
 
+## Docker 运行
+
+MVP 只容器化 LocalPilot API 和 Web。Ollama、模型文件和 GPU 推理继续运行在宿主机，镜像不会安装 CUDA、Ollama，也不会复制或挂载模型目录。
+
+准备条件：
+
+- Docker Desktop 已启动
+- 宿主机 Ollama API 可通过 `http://127.0.0.1:11434` 访问
+- `qwen3:14b` 已下载；无需预先执行交互式的 `ollama run`
+
+构建并后台启动：
+
+```powershell
+docker compose up --build -d
+docker compose ps
+```
+
+启动后访问：
+
+```text
+http://127.0.0.1:8081/
+http://127.0.0.1:8081/docs
+```
+
+容器内的 `127.0.0.1` 只代表容器自身，因此 Compose 默认把模型地址设为：
+
+```text
+http://host.docker.internal:11434/v1
+```
+
+如果宿主机 8081 已被本地 Uvicorn 占用，可以只为当前 PowerShell 会话改用其他端口：
+
+```powershell
+$env:LOCALPILOT_API_PORT = "8082"
+docker compose up -d
+```
+
+LM Studio 或其他宿主机 OpenAI-compatible 服务可以覆盖容器专用模型地址，例如：
+
+```powershell
+$env:LOCALPILOT_DOCKER_LLM_BASE_URL = "http://host.docker.internal:1234/v1"
+docker compose up -d
+```
+
+查看日志和停止容器：
+
+```powershell
+docker compose logs -f api
+docker compose down
+```
+
+`docker compose down` 只停止 LocalPilot 容器和 Compose 网络，不会停止宿主机 Ollama。镜像中的 Uvicorn 不启用 `--reload`，不挂载本地源码，并以 UID/GID 10001 的非 root 用户运行。根文件系统为只读，只有 `/tmp` 是容量受限的临时文件系统。
+
+镜像健康检查只请求 LocalPilot 的 `/health`，不要求 Ollama 已加载模型。这样 Ollama 冷启动或暂时不可用时，聊天接口可以返回明确的 503/504，而不会导致 Docker 把 API 进程误判为崩溃。
+
+Docker Desktop 会自动解析 `host.docker.internal`。Compose 同时声明了 `host-gateway` 映射以兼容 Linux Docker Engine；Linux 上还需要确保宿主机 Ollama 监听容器可访问的地址，并配置相应防火墙边界。
+
 ### 运行真实 Ollama 集成测试
 
 普通 `python -m pytest` 默认跳过需要外部服务的测试。确认 Ollama 和 `qwen3:14b` 已准备好后执行：
@@ -218,7 +278,7 @@ Qwen3 是思考模型，思考内容同样占用生成 token。`max_tokens` 过�
 
 ## 后续路线
 
-1. 第一阶段：本地 LLM 聊天、FastAPI、Web UI、Docker
+1. 第一阶段（已完成）：本地 LLM 聊天、FastAPI、Web UI、Docker
 2. 第二阶段：文件工具与 Tool Calling
 3. 第三阶段：PDF、Markdown、TXT 本地知识库 RAG
 4. 第四阶段：Agent Loop、Planner、Memory、LangGraph

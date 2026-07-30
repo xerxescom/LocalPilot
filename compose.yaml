@@ -1,0 +1,26 @@
+name: localpilot
+
+services:
+  api:
+    image: localpilot:0.1.0
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      # 容器内的 127.0.0.1 指向容器自身，必须通过 Docker 的宿主机域名访问 Ollama。
+      LOCALPILOT_LLM_BASE_URL: ${LOCALPILOT_DOCKER_LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+      LOCALPILOT_LLM_API_KEY: ${LOCALPILOT_LLM_API_KEY:-ollama}
+      LOCALPILOT_LLM_MODEL: ${LOCALPILOT_LLM_MODEL:-qwen3:14b}
+      LOCALPILOT_LLM_TIMEOUT_SECONDS: ${LOCALPILOT_LLM_TIMEOUT_SECONDS:-120}
+    extra_hosts:
+      # Docker Desktop 会自动解析该域名；此映射同时兼容常见的 Linux Docker Engine。
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:${LOCALPILOT_API_PORT:-8081}:8081"
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 10s
