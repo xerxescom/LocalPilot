@@ -4,7 +4,7 @@ LocalPilot 是一个以本地大语言模型为核心的个人桌面智能助手
 
 ## 当前进度
 
-项目已完成 **第一阶段：MVP** 的工程闭环。
+项目已完成 **第一阶段：MVP** 的工程闭环，当前进入 **第二阶段：文件工具与 Tool Calling** 的设计和实现。
 
 当前已完成：
 
@@ -30,8 +30,9 @@ LocalPilot 是一个以本地大语言模型为核心的个人桌面智能助手
 - 容器到宿主机 Ollama 的调用链路
 - 非 root、只读文件系统和容器健康检查
 - 第一阶段 MVP 验收记录和已知限制基线
+- 第二阶段文件工具范围、Tool Calling 协议和威胁模型
 
-下一步进入第二阶段需求分析，先设计文件访问授权与 Tool Calling 安全边界。
+下一步实现文件工具领域契约；暂不访问真实文件系统。
 
 ## 第一阶段 MVP
 
@@ -277,11 +278,12 @@ Qwen3 是思考模型，思考内容同样占用生成 token。`max_tokens` 过�
 
 - [第一阶段 MVP 架构](docs/architecture/phase-1-mvp.md)
 - [第一阶段 MVP 验收记录](docs/acceptance/phase-1-mvp.md)
+- [第二阶段文件工具与 Tool Calling 架构](docs/architecture/phase-2-file-tools.md)
 
 ## 后续路线
 
 1. 第一阶段（已完成）：本地 LLM 聊天、FastAPI、Web UI、Docker
-2. 第二阶段：文件工具与 Tool Calling
+2. 第二阶段（进行中）：文件工具与 Tool Calling
 3. 第三阶段：PDF、Markdown、TXT 本地知识库 RAG
 4. 第四阶段：Agent Loop、Planner、Memory、LangGraph
 5. 第五阶段：Transformers、vLLM 和 GPU 推理优化
