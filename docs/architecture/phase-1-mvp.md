@@ -272,14 +272,17 @@ MVP 默认不主动设置 `max_tokens`，由模型服务使用其默认输出预
 
 ## 9. Python 环境和依赖管理
 
-项目使用 `environment.yml` 作为 Conda 环境声明，环境名称固定为 `LocalPilot`。下一实施步骤将通过声明文件创建环境，而不是只在本机手工安装依赖，以便其他开发者能够复现。
+项目采用“Python 包契约 + Conda 开发环境”两层依赖声明。两者看起来有少量重复，但服务对象不同：
 
-原则：
+- `pyproject.toml` 的 `[project].dependencies` 描述 LocalPilot 安装后运行所必需的包，并写入 Wheel 的 `Requires-Dist` 元数据。Docker、pip 安装和后续发布均以此为基础。
+- `[project.optional-dependencies].dev` 描述 pytest、Ruff、Mypy 等只在开发阶段使用的工具，避免生产安装无谓携带测试工具。
+- `environment.yml` 固定环境名为 `LocalPilot`，由 Conda 优先安装 Python 3.12、运行依赖和开发工具，最后由 pip editable 安装当前项目。
 
-- Conda 管理 Python 解释器和项目依赖环境
-- `environment.yml` 只声明直接依赖
-- `pyproject.toml` 保存项目元数据、包结构和工具配置
-- 依赖版本在完成首次可运行验证后再固定，不在架构阶段猜测版本
+`pydantic` 虽然也是 FastAPI 的依赖，但 LocalPilot 自己直接导入并使用它，因此必须直接声明，不能依赖某个上游包“顺便安装”。这是直接依赖原则：代码直接使用的第三方包，应出现在自身依赖契约中。
+
+版本使用“已验证的最低版本 + 下一个不兼容边界”的兼容区间。它能阻止明显的跨版本破坏，但并不等价于精确 lock 文件。第一阶段先保证安装契约正确；Docker 与 CI 阶段再结合镜像构建验证，决定是否增加平台相关锁定。
+
+editable 安装只在环境中记录源码位置，修改 `src/` 后立即生效，适合本地开发。LocalPilot 可以像普通已安装包一样被 Uvicorn 导入，启动命令不再需要用 `--app-dir src` 临时修改模块搜索路径。依赖或项目元数据变化时仍需重新执行 `conda env update --name LocalPilot --file environment.yml --prune`。
 
 ## 10. 运行时与资源管理
 

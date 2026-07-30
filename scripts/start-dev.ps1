@@ -150,7 +150,6 @@ try {
         "--no-capture-output",
         "python", "-m", "uvicorn",
         "localpilot.main:app",
-        "--app-dir", "src",
         "--host", $apiAddress,
         "--port", $ApiPort.ToString()
     )

@@ -24,6 +24,8 @@ LocalPilot 是一个以本地大语言模型为核心的个人桌面智能助手
 - 可显式开启的真实 Ollama 集成测试
 - FastAPI 同源托管的 Web 聊天界面
 - 页面内消息历史、生成设置、加载状态和错误提示
+- Python 运行依赖、开发依赖和 Wheel 元数据声明
+- Conda 环境中的 LocalPilot editable 安装
 
 下一步将补充 Docker 运行环境，完成第一阶段 MVP 的最后一个基础设施切片。
 
@@ -58,11 +60,27 @@ conda env create -f environment.yml
 conda activate LocalPilot
 ```
 
+创建环境时，Conda 会优先安装解释器和依赖，最后由 pip 把当前仓库以 editable 模式安装为 `localpilot` 包。因此修改 `src/` 下的代码后无需重复安装，也不再依赖 `--app-dir src` 才能导入项目。
+
 `environment.yml` 发生变化后更新环境：
 
 ```powershell
 conda env update --name LocalPilot --file environment.yml --prune
 ```
+
+如果不使用 Conda，也可以在已经激活的 Python 3.12 虚拟环境中安装：
+
+```powershell
+python -m pip install -e ".[dev]"
+```
+
+这里的两份配置职责不同：
+
+- `pyproject.toml` 是 Python 包的安装契约：声明生产运行依赖，以及可选的 `dev` 开发依赖。
+- `environment.yml` 是本项目的 Conda 开发环境清单：安装经过当前项目验证的兼容版本，并在最后 editable 安装本地项目。
+- `>=` 与 `<` 给出经过验证的兼容区间，不是精确锁文件；Docker 和 CI 阶段会继续收紧可复现边界。
+
+修改 `pyproject.toml` 或 `environment.yml` 后需要重新执行环境更新；只修改业务源码则不需要。
 
 基础质量检查：
 
@@ -127,7 +145,7 @@ Windows 开发环境推荐使用统一启动脚本。脚本会检测并按需启
 ollama serve
 
 conda activate LocalPilot
-uvicorn localpilot.main:app --app-dir src --host 127.0.0.1 --port 8081 --reload
+uvicorn localpilot.main:app --host 127.0.0.1 --port 8081 --reload
 ```
 
 健康检查：

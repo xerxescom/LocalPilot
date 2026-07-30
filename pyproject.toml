@@ -8,7 +8,24 @@ version = "0.1.0"
 description = "A local-first AI desktop assistant"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
-dependencies = []
+# 运行依赖会写入 Wheel 元数据。无论使用 pip 还是构建 Docker 镜像，
+# 安装 LocalPilot 时都能得到同一份基础依赖契约。
+dependencies = [
+    "fastapi>=0.139,<0.140",
+    "httpx2>=2.7,<3.0",
+    "pydantic>=2.13,<3.0",
+    "pydantic-settings>=2.14,<3.0",
+    "uvicorn>=0.51,<0.52",
+]
+
+[project.optional-dependencies]
+# 开发依赖不参与生产运行；使用 `pip install -e ".[dev]"` 时才会安装。
+dev = [
+    "mypy>=2.3,<3.0",
+    "pytest>=9.1,<10.0",
+    "pytest-cov>=7.1,<8.0",
+    "ruff>=0.15,<0.16",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]
