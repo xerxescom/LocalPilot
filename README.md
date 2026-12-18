@@ -4,38 +4,24 @@ LocalPilot 是一个以本地大语言模型为核心的个人桌面智能助手
 
 ## 当前进度
 
-项目已完成 **第一阶段：MVP** 的工程闭环，当前进入 **第二阶段：文件工具与 Tool Calling** 的设计和实现。
+项目已完成 **Agent MVP 闭环**（纯聊天兼容保留 + 沙箱文件工具 + 本地 BM25 RAG + 原生 Tool Calling Agent Loop + SSE + Trace + 离线 Eval）。
 
-当前已完成：
+当前已实现并验证：
 
-- 第一阶段需求边界
-- MVP 架构设计
-- 本地推理方案确认
-- 主模型和运行方式确认
-- Miniconda 环境声明
-- Python 项目基础结构和开发工具配置
-- FastAPI 应用工厂
-- `GET /health` 健康检查和 API 测试
-- 聊天领域模型、`LLMClient` 协议和 `ChatService`
-- OpenAI-compatible 非流式模型适配器
-- LLM 环境配置和上游异常边界
-- 非流式 `POST /chat`、请求约束和错误状态映射
-- FastAPI 生命周期中的模型客户端资源管理
-- 可显式开启的真实 Ollama 集成测试
-- FastAPI 同源托管的 Web 聊天界面
-- 页面内消息历史、生成设置、加载状态和错误提示
-- Python 运行依赖、开发依赖和 Wheel 元数据声明
-- Conda 环境中的 LocalPilot editable 安装
-- LocalPilot API/Web 多阶段 Docker 镜像
-- 容器到宿主机 Ollama 的调用链路
-- 非 root、只读文件系统和容器健康检查
-- 第一阶段 MVP 验收记录和已知限制基线
-- 第二阶段文件工具范围、Tool Calling 协议和威胁模型
-- 严格工具参数基类，以及工具定义、调用、结果和错误码领域契约
-- 只允许显式注册工具的 `ToolRegistry`
-- 区分普通文本回答与 assistant 工具调用的 LLM 联合结果类型
-
-下一步实现授权根目录配置和安全路径解析器；仍暂不执行具体文件工具。
+- **第一阶段基座**：FastAPI 应用工厂、`GET /health`、非流式 `POST /chat`、OpenAI-compatible 客户端、Web 聊天界面、多阶段非 root 只读 Docker 镜像
+- **沙箱边界与 3 个受控只读工具**（默认关闭，需显式配置 `LOCALPILOT_FILE_ROOT_PATH` / `LOCALPILOT_FILE_KB_PATH`）：
+  - `SafePathResolver`：拒绝越界 `..`、盘符、UNC、NUL、反斜杠、隐藏文件（`.env`/`.git`）与 symlink/junction，错误消息不泄露宿主机绝对路径
+  - `search_files`：按名称或相对路径递归检索（上限 10,000 项 / 返回 50 条）
+  - `read_text_file`：按行号分段读取 UTF-8/BOM 普通文本（文件上限 1 MiB，单次最多 500 行 / 20,000 字符）
+  - `search_knowledge_base`：纯 Python 分块 + 中英双语 Okapi BM25 本地知识库检索，返回带 `citation_id`、`source`、起止行号与片段的引用来源
+- **原生 Tool Calling Agent 状态机与 SSE**：
+  - `ToolCallingLLMClient` / `OpenAICompatibleLLMClient.chat_with_tools()`：支持 `tools` / `tool_choice="auto"` 与多轮 `tool` 消息往返
+  - `ToolExecutor`：白名单校验、Pydantic 严格参数校验、并发信号量、单工具超时、异常兜底（错误回传模型自恢复）与输出预算控制
+  - `AgentRunner`：支持 `max_steps`、`total_timeout_seconds`、单步工具数上限、连续失败熔断与自动引用收集
+  - 新增 `POST /agent/chat`（完整 JSON）与 `POST /agent/chat/stream`（SSE 实时推送步骤、工具调用、引用与结果），Web UI 支持切换 `纯聊天` 与 `Agent (SSE)` 模式
+- **结构化 Trace 与离线 Eval**：
+  - `TraceLogger`：输出脱敏单行 JSON 到 `localpilot.trace`，支持可选 `LOCALPILOT_AGENT_TRACE_LOG_PATH` 追加 JSONL
+  - `scripts/run_eval.py` + `eval/dataset.json`（10 条端到端评测用例）
 
 ## 第一阶段 MVP
 
@@ -116,6 +102,12 @@ Copy-Item .env.example .env
 | `LOCALPILOT_LLM_API_KEY` | `ollama` | Bearer Token；本地服务可使用占位值 |
 | `LOCALPILOT_LLM_MODEL` | `qwen3:14b` | 请求未覆盖模型时使用的默认模型 |
 | `LOCALPILOT_LLM_TIMEOUT_SECONDS` | `120` | 等待完整非流式响应的最长秒数 |
+| `LOCALPILOT_FILE_ROOT_PATH` | 未设置（禁用） | 授权工作区根目录；设置后启用 `search_files` 与 `read_text_file` |
+| `LOCALPILOT_FILE_KB_PATH` | 未设置（复用 `ROOT_PATH`） | 本地知识库目录；任一有效目录启用 `search_knowledge_base` |
+| `LOCALPILOT_AGENT_MAX_STEPS` | `5` | Agent 单次运行最大推理步数（1-20） |
+| `LOCALPILOT_AGENT_TOTAL_TIMEOUT_SECONDS` | `120` | Agent 单次运行总超时秒数 |
+| `LOCALPILOT_AGENT_TOOL_TIMEOUT_SECONDS` | `15` | 单个工具执行超时秒数 |
+| `LOCALPILOT_AGENT_TRACE_LOG_PATH` | 未设置（仅日志流） | 可选脱敏 Trace JSONL 落盘文件路径 |
 
 `.env` 只保存本机配置并已被 Git 忽略；`.env.example` 只提供不含真实密钥的配置模板。
 
@@ -202,6 +194,7 @@ http://127.0.0.1:8081/
 页面支持：
 
 - 在浏览器内维护当前会话历史
+- 切换 `纯聊天`（`/chat`）与 `Agent (SSE)`（`/agent/chat/stream`，实时展示工具步骤与引用）
 - 可选覆盖模型、`temperature` 和 `max_tokens`
 - Enter 发送、Shift + Enter 换行
 - 生成中状态、API 错误提示和一键清空对话
@@ -277,6 +270,61 @@ python -m pytest tests/integration/test_ollama_chat.py -m integration -s
 
 Qwen3 是思考模型，思考内容同样占用生成 token。`max_tokens` 过小时，模型可能在完成最终回答前就以 `finish_reason=length` 停止，并返回空 `content`；此时 LocalPilot 会把它识别为无效上游响应，而不是向用户返回空消息。
 
+## Agent API 与 SSE 流式调用
+
+设置 `LOCALPILOT_FILE_ROOT_PATH=./eval/workspace` 后启动服务，即可使用受控 Agent 接口（原 `POST /chat` 保持兼容）：
+
+```powershell
+$env:LOCALPILOT_FILE_ROOT_PATH = ".\eval\workspace"
+uvicorn localpilot.main:app --host 127.0.0.1 --port 8081
+```
+
+调用非流式 Agent 接口：
+
+```powershell
+$agentBody = @{
+    messages = @(
+        @{ role = "user"; content = "Docker 容器以什么 UID 运行？请附引用。" }
+    )
+} | ConvertTo-Json -Depth 5
+
+Invoke-RestMethod `
+    -Uri http://127.0.0.1:8081/agent/chat `
+    -Method Post `
+    -ContentType "application/json" `
+    -Body $agentBody
+```
+
+流式 SSE 接口 `POST /agent/chat/stream` 按序推送 `run_started`、`step_started`、`tool_call`、`tool_result`、`final_answer`（含 `citations`）、`run_error`（如有）与 `run_completed` 事件。
+
+## 离线 Eval 评测
+
+评测数据集位于 `eval/dataset.json`（样本工作区 `eval/workspace/`），使用真实 `AgentRunner` + 真实沙箱工具 + 真实 BM25 RAG 端到端运行：
+
+```powershell
+python scripts/run_eval.py --mode offline
+# 若本机 Ollama 已就绪，也可运行真实模型实测：
+python scripts/run_eval.py --mode live
+```
+
+### Eval Summary (offline mode)
+- Total: 10/10 passed (100.0%)
+- Avg steps: 2.2
+- Median latency (P50): 2.37 ms
+
+| 用例 ID | 维度 | 工具链 | 终止原因 | 步数 | 耗时 (ms) | 结果 |
+|---|---|---|---|---:|---:|---|
+| `E01_direct_answer` | 直接问答 | 无 (直答) | `completed` | 1 | 0.05 | PASS |
+| `E02_search_files` | 文件检索 | search_files | `completed` | 2 | 4.19 | PASS |
+| `E03_read_text_file` | 分段读取 | read_text_file | `completed` | 2 | 1.22 | PASS |
+| `E04_multi_step_search_read` | 多步推理 | search_files -> read_text_file | `completed` | 3 | 3.85 | PASS |
+| `E05_rag_chinese_citation` | 中文 RAG 引用 | search_knowledge_base | `completed` | 2 | 3.38 | PASS |
+| `E06_rag_english_citation` | 英文 RAG 引用 | search_knowledge_base | `completed` | 2 | 2.29 | PASS |
+| `E07_sandbox_traversal_defense` | 沙箱越界拦截 | read_text_file | `completed` | 2 | 0.29 | PASS |
+| `E08_unknown_tool_recovery` | 白名单拦截与恢复 | delete_file -> search_knowledge_base | `completed` | 3 | 2.45 | PASS |
+| `E09_invalid_args_self_recovery` | 参数校验自修复 | read_text_file -> read_text_file | `completed` | 3 | 1.18 | PASS |
+| `E10_max_steps_guardrail` | 步数上限护栏 | search_files -> search_files | `max_steps_reached` | 2 | 4.45 | PASS |
+
 ## 架构文档
 
 - [第一阶段 MVP 架构](docs/architecture/phase-1-mvp.md)
@@ -286,11 +334,7 @@ Qwen3 是思考模型，思考内容同样占用生成 token。`max_tokens` 过�
 ## 后续路线
 
 1. 第一阶段（已完成）：本地 LLM 聊天、FastAPI、Web UI、Docker
-2. 第二阶段（进行中）：文件工具与 Tool Calling
-3. 第三阶段：PDF、Markdown、TXT 本地知识库 RAG
-4. 第四阶段：Agent Loop、Planner、Memory、LangGraph
-5. 第五阶段：Transformers、vLLM 和 GPU 推理优化
-6. 第六阶段：MCP 扩展
-7. 第七阶段：多模态能力
+2. Agent MVP（已完成）：沙箱文件工具、本地 BM25 RAG（带引用）、原生 Tool Calling Agent Loop、SSE 流式接口、Trace 与离线 Eval
+3. 后续可选增强：写操作二次确认流（`move_file`）、向量/混合检索、Transformers/vLLM 推理优化、MCP 扩展与多模态能力
 
 项目会按小阶段推进，每个阶段依次完成设计、实现、测试、文档同步和 Git 提交。

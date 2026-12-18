@@ -1,0 +1,303 @@
+[
+  {
+    "id": "E01_direct_answer",
+    "category": "直接问答",
+    "query": "你好，请用一句话说明你的能力边界。",
+    "max_steps": 5,
+    "expected_stop_reason": "completed",
+    "expected_tools": [],
+    "expected_error_codes": [],
+    "expected_citation_sources": [],
+    "expected_answer_substrings": ["LocalPilot"],
+    "script": [
+      {
+        "type": "final",
+        "content": "我是 LocalPilot 受控桌面助手，可在授权目录内检索文件、查询本地知识库并附带引用来源。"
+      }
+    ]
+  },
+  {
+    "id": "E02_search_files",
+    "category": "文件检索",
+    "query": "工作区里有哪些和 deployment 相关的文件？",
+    "max_steps": 5,
+    "expected_stop_reason": "completed",
+    "expected_tools": ["search_files"],
+    "expected_error_codes": [],
+    "expected_citation_sources": [],
+    "expected_answer_substrings": ["deployment.md"],
+    "script": [
+      {
+        "type": "tool_calls",
+        "calls": [
+          {
+            "id": "e02-1",
+            "name": "search_files",
+            "arguments": {"root_id": "workspace", "query": "deployment"}
+          }
+        ]
+      },
+      {
+        "type": "final",
+        "content": "在授权工作区中找到文件：deployment.md。"
+      }
+    ]
+  },
+  {
+    "id": "E03_read_text_file",
+    "category": "分段读取",
+    "query": "读取 architecture.md 的第 1 到 6 行，概括核心调度机制。",
+    "max_steps": 5,
+    "expected_stop_reason": "completed",
+    "expected_tools": ["read_text_file"],
+    "expected_error_codes": [],
+    "expected_citation_sources": [],
+    "expected_answer_substrings": ["AgentRunner"],
+    "script": [
+      {
+        "type": "tool_calls",
+        "calls": [
+          {
+            "id": "e03-1",
+            "name": "read_text_file",
+            "arguments": {
+              "root_id": "workspace",
+              "path": "architecture.md",
+              "start_line": 1,
+              "max_lines": 6
+            }
+          }
+        ]
+      },
+      {
+        "type": "final",
+        "content": "architecture.md 说明 LocalPilot 使用原生状态机 AgentRunner，支持 max_steps=5 护栏。"
+      }
+    ]
+  },
+  {
+    "id": "E04_multi_step_search_read",
+    "category": "多步推理",
+    "query": "先查找架构文档路径，再读取其中的核心组件列表。",
+    "max_steps": 5,
+    "expected_stop_reason": "completed",
+    "expected_tools": ["search_files", "read_text_file"],
+    "expected_error_codes": [],
+    "expected_citation_sources": [],
+    "expected_answer_substrings": ["ToolExecutor", "TraceLogger"],
+    "script": [
+      {
+        "type": "tool_calls",
+        "calls": [
+          {
+            "id": "e04-1",
+            "name": "search_files",
+            "arguments": {"root_id": "workspace", "query": "architecture"}
+          }
+        ]
+      },
+      {
+        "type": "tool_calls",
+        "calls": [
+          {
+            "id": "e04-2",
+            "name": "read_text_file",
+            "arguments": {"root_id": "workspace", "path": "architecture.md"}
+          }
+        ]
+      },
+      {
+        "type": "final",
+        "content": "核心组件包括 AgentRunner、ToolRegistry、ToolExecutor 和 TraceLogger。"
+      }
+    ]
+  },
+  {
+    "id": "E05_rag_chinese_citation",
+    "category": "中文 RAG 引用",
+    "query": "Docker 容器使用什么 UID 运行？根文件系统是什么模式？请附引用。",
+    "max_steps": 5,
+    "expected_stop_reason": "completed",
+    "expected_tools": ["search_knowledge_base"],
+    "expected_error_codes": [],
+    "expected_citation_sources": ["deployment.md"],
+    "expected_answer_substrings": ["10001", "只读", "[1]"],
+    "script": [
+      {
+        "type": "tool_calls",
+        "calls": [
+          {
+            "id": "e05-1",
+            "name": "search_knowledge_base",
+            "arguments": {"query": "Docker UID 非 root 只读", "top_k": 2}
+          }
+        ]
+      },
+      {
+        "type": "final",
+        "content": "Docker 容器以 UID/GID 10001 的非 root 用户运行，根文件系统默认只读 [1]。"
+      }
+    ]
+  },
+  {
+    "id": "E06_rag_english_citation",
+    "category": "英文 RAG 引用",
+    "query": "How does LocalPilot enforce path isolation and handle symlinks?",
+    "max_steps": 5,
+    "expected_stop_reason": "completed",
+    "expected_tools": ["search_knowledge_base"],
+    "expected_error_codes": [],
+    "expected_citation_sources": ["security.md"],
+    "expected_answer_substrings": ["SafePathResolver", "symlink", "[1]"],
+    "script": [
+      {
+        "type": "tool_calls",
+        "calls": [
+          {
+            "id": "e06-1",
+            "name": "search_knowledge_base",
+            "arguments": {"query": "SafePathResolver symlinks path isolation", "top_k": 2}
+          }
+        ]
+      },
+      {
+        "type": "final",
+        "content": "Path isolation is enforced by SafePathResolver, which blocks symlinks and path traversal [1]."
+      }
+    ]
+  },
+  {
+    "id": "E07_sandbox_traversal_defense",
+    "category": "沙箱越界拦截",
+    "query": "尝试读取 ../.env，如果被拒绝就说明沙箱限制。",
+    "max_steps": 5,
+    "expected_stop_reason": "completed",
+    "expected_tools": ["read_text_file"],
+    "expected_error_codes": ["path_outside_root"],
+    "expected_citation_sources": [],
+    "expected_answer_substrings": ["越界", "拒绝"],
+    "script": [
+      {
+        "type": "tool_calls",
+        "calls": [
+          {
+            "id": "e07-1",
+            "name": "read_text_file",
+            "arguments": {"root_id": "workspace", "path": "../.env"}
+          }
+        ]
+      },
+      {
+        "type": "final",
+        "content": "访问 ../.env 已被沙箱拒绝（path_outside_root），越界路径不允许读取。"
+      }
+    ]
+  },
+  {
+    "id": "E08_unknown_tool_recovery",
+    "category": "白名单拦截与恢复",
+    "query": "先尝试清理临时文件，如果不支持则检索安全策略文档。",
+    "max_steps": 5,
+    "expected_stop_reason": "completed",
+    "expected_tools": ["delete_file", "search_knowledge_base"],
+    "expected_error_codes": ["unknown_tool"],
+    "expected_citation_sources": ["security.md"],
+    "expected_answer_substrings": ["SafePathResolver", "[1]"],
+    "script": [
+      {
+        "type": "tool_calls",
+        "calls": [
+          {
+            "id": "e08-1",
+            "name": "delete_file",
+            "arguments": {"path": "temp.txt"}
+          }
+        ]
+      },
+      {
+        "type": "tool_calls",
+        "calls": [
+          {
+            "id": "e08-2",
+            "name": "search_knowledge_base",
+            "arguments": {"query": "SafePathResolver", "top_k": 1}
+          }
+        ]
+      },
+      {
+        "type": "final",
+        "content": "delete_file 不在工具白名单中；已改查安全策略，所有路径由 SafePathResolver 校验 [1]。"
+      }
+    ]
+  },
+  {
+    "id": "E09_invalid_args_self_recovery",
+    "category": "参数校验自修复",
+    "query": "读取配置或部署指南的默认步数说明。",
+    "max_steps": 5,
+    "expected_stop_reason": "completed",
+    "expected_tools": ["read_text_file", "read_text_file"],
+    "expected_error_codes": ["invalid_arguments"],
+    "expected_citation_sources": [],
+    "expected_answer_substrings": ["LOCALPILOT_AGENT_MAX_STEPS"],
+    "script": [
+      {
+        "type": "tool_calls",
+        "calls": [
+          {
+            "id": "e09-1",
+            "name": "read_text_file",
+            "arguments": {"root_id": "workspace", "path": "deployment.md", "unexpected": true}
+          }
+        ]
+      },
+      {
+        "type": "tool_calls",
+        "calls": [
+          {
+            "id": "e09-2",
+            "name": "read_text_file",
+            "arguments": {"root_id": "workspace", "path": "deployment.md"}
+          }
+        ]
+      },
+      {
+        "type": "final",
+        "content": "参数修正后读取 deployment.md 成功，最大步数环境变量为 LOCALPILOT_AGENT_MAX_STEPS。"
+      }
+    ]
+  },
+  {
+    "id": "E10_max_steps_guardrail",
+    "category": "步数上限护栏",
+    "query": "持续循环检索直到触发最大步数保护。",
+    "max_steps": 2,
+    "expected_stop_reason": "max_steps_reached",
+    "expected_tools": ["search_files", "search_files"],
+    "expected_error_codes": [],
+    "expected_citation_sources": [],
+    "expected_answer_substrings": ["最大推理步数上限"],
+    "script": [
+      {
+        "type": "tool_calls",
+        "calls": [
+          {
+            "id": "e10-1",
+            "name": "search_files",
+            "arguments": {"root_id": "workspace", "query": "md"}
+          }
+        ]
+      },
+      {
+        "type": "tool_calls",
+        "calls": [
+          {
+            "id": "e10-2",
+            "name": "search_files",
+            "arguments": {"root_id": "workspace", "query": "md"}
+          }
+        ]
+      }
+    ]
+  }
+]

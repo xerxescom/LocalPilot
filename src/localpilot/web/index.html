@@ -27,6 +27,35 @@
           <span class="connection-text">正在检查 API</span>
         </div>
 
+        <section class="settings" aria-labelledby="mode-title">
+          <div class="section-heading">
+            <h2 id="mode-title">对话模式</h2>
+            <span id="mode-badge">纯聊天</span>
+          </div>
+
+          <div class="mode-toggle" role="group" aria-label="选择对话模式">
+            <button
+              class="mode-button is-active"
+              id="mode-chat"
+              type="button"
+              data-mode="chat"
+            >
+              纯聊天
+            </button>
+            <button
+              class="mode-button"
+              id="mode-agent"
+              type="button"
+              data-mode="agent"
+            >
+              Agent (SSE)
+            </button>
+          </div>
+          <p class="settings-note" id="mode-note">
+            纯聊天直接调用 /chat；Agent 模式通过 SSE 实时展示工具调用与知识库引用。
+          </p>
+        </section>
+
         <section class="settings" aria-labelledby="settings-title">
           <div class="section-heading">
             <h2 id="settings-title">生成设置</h2>
@@ -152,7 +181,7 @@
           </button>
           <div class="composer-meta">
             <span>Enter 发送 · Shift + Enter 换行</span>
-            <span>非流式响应</span>
+            <span id="response-mode-hint">非流式响应</span>
           </div>
         </form>
       </main>

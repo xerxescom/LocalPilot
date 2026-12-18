@@ -69,6 +69,9 @@ class ToolErrorCode(StrEnum):
     FILE_CHANGED_SINCE_CONFIRMATION = "file_changed_since_confirmation"
     TOOL_ROUND_LIMIT = "tool_round_limit"
     RESOURCE_LIMIT_EXCEEDED = "resource_limit_exceeded"
+    TOOL_TIMEOUT = "tool_timeout"
+    TOOL_EXECUTION_ERROR = "tool_execution_error"
+    KB_NOT_CONFIGURED = "kb_not_configured"
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,11 +109,12 @@ class ToolDefinition:
 
 @dataclass(frozen=True, slots=True)
 class ToolCall:
-    """模型提出的一次已完成 JSON 解析的工具调用。"""
+    """模型提出的一次工具调用；若参数 JSON 解析失败则附带错误信息。"""
 
     call_id: str
     name: str
     arguments: JsonObject
+    arguments_error: str | None = None
 
     def __post_init__(self) -> None:
         """校验调用标识与名称，并复制顶层参数防止外部修改。"""
@@ -125,6 +129,15 @@ class ToolCall:
             "arguments",
             MappingProxyType(dict(self.arguments)),
         )
+        if self.arguments_error is not None:
+            object.__setattr__(
+                self,
+                "arguments_error",
+                _normalize_non_blank(
+                    self.arguments_error,
+                    field_name="参数解析错误说明",
+                ),
+            )
 
 
 @dataclass(frozen=True, slots=True)

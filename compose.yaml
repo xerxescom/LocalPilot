@@ -12,6 +12,12 @@ services:
       LOCALPILOT_LLM_API_KEY: ${LOCALPILOT_LLM_API_KEY:-ollama}
       LOCALPILOT_LLM_MODEL: ${LOCALPILOT_LLM_MODEL:-qwen3:14b}
       LOCALPILOT_LLM_TIMEOUT_SECONDS: ${LOCALPILOT_LLM_TIMEOUT_SECONDS:-120}
+      LOCALPILOT_AGENT_MAX_STEPS: ${LOCALPILOT_AGENT_MAX_STEPS:-5}
+      LOCALPILOT_AGENT_TOTAL_TIMEOUT_SECONDS: ${LOCALPILOT_AGENT_TOTAL_TIMEOUT_SECONDS:-120}
+      # 如需在容器内开启只读工作区检索，取消下面 volumes 与此环境变量注释：
+      # LOCALPILOT_FILE_ROOT_PATH: /tool-roots/workspace
+    # volumes:
+    #   - ./eval/workspace:/tool-roots/workspace:ro
     extra_hosts:
       # Docker Desktop 会自动解析该域名；此映射同时兼容常见的 Linux Docker Engine。
       - "host.docker.internal:host-gateway"

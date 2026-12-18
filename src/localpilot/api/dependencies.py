@@ -2,6 +2,7 @@
 
 from fastapi import Request
 
+from localpilot.agent.runner import AgentRunner
 from localpilot.services.chat import ChatService
 
 
@@ -18,3 +19,11 @@ def get_chat_service(request: Request) -> ChatService:
         # 应用装配遗漏，而不是用户输入有问题，因此使用 RuntimeError。
         raise RuntimeError("聊天服务尚未完成初始化")
     return service
+
+
+def get_agent_runner(request: Request) -> AgentRunner:
+    """取得应用启动时创建的 AgentRunner 实例。"""
+    runner = getattr(request.app.state, "agent_runner", None)
+    if not isinstance(runner, AgentRunner):
+        raise RuntimeError("Agent 服务尚未完成初始化")
+    return runner
