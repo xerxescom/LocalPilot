@@ -18,39 +18,9 @@ from localpilot.core.config import AgentSettings, FileToolSettings, LLMSettings
 from localpilot.llm.openai_compatible import OpenAICompatibleLLMClient
 from localpilot.services.chat import ChatService
 from localpilot.tools.executor import ToolExecutor
-from localpilot.tools.filesystem.paths import SafePathResolver
-from localpilot.tools.filesystem.read import ReadTextFileTool
-from localpilot.tools.filesystem.search import SearchFilesTool
-from localpilot.tools.rag.indexer import LocalBM25Index
-from localpilot.tools.rag.search import SearchKnowledgeBaseTool
-from localpilot.tools.registry import ToolRegistry
+from localpilot.tools.factory import build_tool_registry
 
 logger = logging.getLogger(__name__)
-
-
-def _build_tool_registry(file_settings: FileToolSettings) -> ToolRegistry:
-    """根据显式配置的授权根目录装配受控工具白名单（默认拒绝）。"""
-    registry = ToolRegistry()
-
-    if file_settings.root_path is not None:
-        try:
-            workspace_resolver = SafePathResolver(file_settings.root_path)
-        except ValueError:
-            logger.warning("LOCALPILOT_FILE_ROOT_PATH 无效，文件工具未启用")
-        else:
-            registry.register(SearchFilesTool(workspace_resolver))
-            registry.register(ReadTextFileTool(workspace_resolver))
-
-    kb_root = file_settings.effective_kb_path
-    if kb_root is not None:
-        try:
-            kb_resolver = SafePathResolver(kb_root)
-        except ValueError:
-            logger.warning("知识库目录无效，知识库检索工具未启用")
-        else:
-            registry.register(SearchKnowledgeBaseTool(LocalBM25Index(kb_resolver)))
-
-    return registry
 
 
 @asynccontextmanager
@@ -61,7 +31,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     agent_settings = AgentSettings()
 
     llm_client = OpenAICompatibleLLMClient(llm_settings)
-    registry = _build_tool_registry(file_settings)
+    registry = build_tool_registry(file_settings)
     executor = ToolExecutor(
         registry,
         tool_timeout_seconds=agent_settings.tool_timeout_seconds,

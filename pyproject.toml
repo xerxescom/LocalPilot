@@ -13,10 +13,14 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi>=0.139,<0.140",
     "httpx2>=2.7,<3.0",
+    "mcp>=1.9,<2.0",
     "pydantic>=2.13,<3.0",
     "pydantic-settings>=2.14,<3.0",
     "uvicorn>=0.51,<0.52",
 ]
+
+[project.scripts]
+localpilot-mcp = "localpilot.mcp.__main__:main"
 
 [project.optional-dependencies]
 # 开发依赖不参与生产运行；使用 `pip install -e ".[dev]"` 时才会安装。

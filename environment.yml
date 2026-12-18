@@ -17,4 +17,5 @@ dependencies:
   - ruff>=0.15,<0.16
   - mypy>=2.3,<3.0
   - pip:
+      - mcp>=1.9,<2.0
       - --editable .[dev]

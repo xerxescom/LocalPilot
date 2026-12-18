@@ -1,6 +1,6 @@
 # LocalPilot
 
-LocalPilot 是一个以本地大语言模型为核心的个人桌面智能助手。项目将按照真实工程流程逐步实现本地聊天、文件工具、RAG 知识库、Agent、模型部署优化、MCP 和多模态能力。
+LocalPilot 是一个以本地大语言模型为核心的个人桌面智能助手。当前已落地本地聊天、路径沙箱只读文件工具、本地 BM25 RAG、原生 Tool Calling Agent Loop、SSE 流式交互、结构化 Trace 与离线 Eval，后续将按阶段继续演进写操作确认、推理优化、MCP 与多模态能力。
 
 ## 当前进度
 
@@ -23,17 +23,10 @@ LocalPilot 是一个以本地大语言模型为核心的个人桌面智能助手
   - `TraceLogger`：输出脱敏单行 JSON 到 `localpilot.trace`，支持可选 `LOCALPILOT_AGENT_TRACE_LOG_PATH` 追加 JSONL
   - `scripts/run_eval.py` + `eval/dataset.json`（10 条端到端评测用例）
 
-## 第一阶段 MVP
+## 能力边界与阶段演进
 
-第一阶段只实现以下能力：
-
-- 通过 Ollama、LM Studio 或其他 OpenAI-compatible API 调用本地模型
-- 提供非流式 `POST /chat` 接口
-- 提供简单 Web 聊天页面
-- 支持本地运行和 Docker 运行
-- 建立配置、日志、异常处理和测试基础
-
-本阶段不包含数据库、RAG、Tool Calling、Agent、LangGraph、MCP 和多模态处理。
+- **已落地范围**：包含第一阶段基座（Ollama / LM Studio 等 OpenAI-compatible API、非流式 `POST /chat`、Web 界面、Docker 与基础测试）以及 Agent MVP 闭环（路径沙箱只读文件工具、本地 BM25 RAG、原生 Tool Calling Agent Loop、`POST /agent/chat` 与 SSE 流式接口、结构化 Trace 与离线 Eval）。
+- **当前暂不包含**：数据库持久化、文件写操作工具（修改/移动/删除）、向量/混合检索、LangGraph 编排、MCP 协议与多模态处理。
 
 ## 已确认的开发环境
 
@@ -43,7 +36,7 @@ LocalPilot 是一个以本地大语言模型为核心的个人桌面智能助手
 - 模型运行：宿主机先启动 `ollama serve`，再加载或调用模型
 - GPU：NVIDIA GeForce RTX 4070 Ti SUPER 16GB
 - 模型验证：`ollama ps` 显示 `100% GPU`
-- 第一版响应模式：非流式
+- 响应模式：纯聊天（`POST /chat` 非流式）+ Agent（`POST /agent/chat` JSON 与 `POST /agent/chat/stream` SSE 流式）
 
 ## 开发环境
 
@@ -72,7 +65,7 @@ python -m pip install -e ".[dev]"
 
 - `pyproject.toml` 是 Python 包的安装契约：声明生产运行依赖，以及可选的 `dev` 开发依赖。
 - `environment.yml` 是本项目的 Conda 开发环境清单：安装经过当前项目验证的兼容版本，并在最后 editable 安装本地项目。
-- `>=` 与 `<` 给出经过验证的兼容区间，不是精确锁文件；Docker 和 CI 阶段会继续收紧可复现边界。
+- `>=` 与 `<` 给出经过验证的兼容区间，不是精确锁文件；后续 CI 与镜像构建可进一步收紧精确版本锁定边界。
 
 修改 `pyproject.toml` 或 `environment.yml` 后需要重新执行环境更新；只修改业务源码则不需要。
 
@@ -101,7 +94,7 @@ Copy-Item .env.example .env
 | `LOCALPILOT_LLM_BASE_URL` | `http://127.0.0.1:11434/v1` | 模型服务的兼容 API 根地址 |
 | `LOCALPILOT_LLM_API_KEY` | `ollama` | Bearer Token；本地服务可使用占位值 |
 | `LOCALPILOT_LLM_MODEL` | `qwen3:14b` | 请求未覆盖模型时使用的默认模型 |
-| `LOCALPILOT_LLM_TIMEOUT_SECONDS` | `120` | 等待完整非流式响应的最长秒数 |
+| `LOCALPILOT_LLM_TIMEOUT_SECONDS` | `120` | 等待单次上游模型调用响应的最长秒数 |
 | `LOCALPILOT_FILE_ROOT_PATH` | 未设置（禁用） | 授权工作区根目录；设置后启用 `search_files` 与 `read_text_file` |
 | `LOCALPILOT_FILE_KB_PATH` | 未设置（复用 `ROOT_PATH`） | 本地知识库目录；任一有效目录启用 `search_knowledge_base` |
 | `LOCALPILOT_AGENT_MAX_STEPS` | `5` | Agent 单次运行最大推理步数（1-20） |
@@ -200,11 +193,11 @@ http://127.0.0.1:8081/
 - 生成中状态、API 错误提示和一键清空对话
 - 桌面与窄屏布局
 
-当前会话只存在于页面内存中，刷新后清空。第一版将模型回答作为纯文本展示，不解析 Markdown 或模型返回的 HTML，避免在尚未建立内容清洗边界时引入 XSS 风险。
+当前会话只存在于页面内存中，刷新后清空。当前版本将模型回答作为纯文本展示，不解析 Markdown 或模型返回的 HTML，避免在尚未建立内容清洗边界时引入 XSS 风险。
 
 ## Docker 运行
 
-MVP 只容器化 LocalPilot API 和 Web。Ollama、模型文件和 GPU 推理继续运行在宿主机，镜像不会安装 CUDA、Ollama，也不会复制或挂载模型目录。
+当前镜像只容器化 LocalPilot API 和 Web。Ollama、模型文件和 GPU 推理继续运行在宿主机，镜像不会安装 CUDA、Ollama，也不会复制或挂载模型目录。
 
 准备条件：
 
@@ -296,6 +289,36 @@ Invoke-RestMethod `
 ```
 
 流式 SSE 接口 `POST /agent/chat/stream` 按序推送 `run_started`、`step_started`、`tool_call`、`tool_result`、`final_answer`（含 `citations`）、`run_error`（如有）与 `run_completed` 事件。
+
+## MCP Server（stdio）
+
+LocalPilot 将受控只读文件工具（`search_files`、`read_text_file`）与本地知识库检索（`search_knowledge_base`）封装为标准 stdio MCP Server，底层复用 `ToolRegistry`、`ToolExecutor` 与 `SafePathResolver`（未配置授权目录时默认拒绝，返回 0 个工具；所有日志仅输出到 `stderr`）。
+
+本地启动命令（可通过环境变量或 CLI 参数指定授权根目录）：
+
+```powershell
+$env:LOCALPILOT_FILE_ROOT_PATH = "E:\github_own\LocalPilot\eval\workspace"
+python -m localpilot.mcp
+# 或使用已安装的控制台入口并显式覆盖目录：
+localpilot-mcp --root-path .\eval\workspace --kb-path .\eval\workspace
+```
+
+在标准 MCP 客户端（如 Claude Desktop、Cursor 或 MCP Inspector）中配置示例：
+
+```json
+{
+  "mcpServers": {
+    "localpilot": {
+      "command": "E:/github_own/LocalPilot/.venv/Scripts/python.exe",
+      "args": ["-m", "localpilot.mcp"],
+      "env": {
+        "LOCALPILOT_FILE_ROOT_PATH": "E:/github_own/LocalPilot/eval/workspace",
+        "LOCALPILOT_FILE_KB_PATH": "E:/github_own/LocalPilot/eval/workspace"
+      }
+    }
+  }
+}
+```
 
 ## 离线 Eval 评测
 
